@@ -43,9 +43,9 @@ if (-not (Test-Path $iexpressPath)) {
 $resolvedOutputDir = Join-Path $RepoRoot $OutputDir
 New-Item -ItemType Directory -Force -Path $resolvedOutputDir | Out-Null
 
-$zipArtifactName = "standalone-glitch-ytonly-r1-package.zip"
+$zipArtifactName = "glitch-player-package.zip"
 $zipArtifactPath = Join-Path $resolvedOutputDir $zipArtifactName
-$exeArtifactName = "standalone-glitch-ytonly-r1-installer.exe"
+$exeArtifactName = "glitch-player.exe"
 $exeArtifactPath = Join-Path $resolvedOutputDir $exeArtifactName
 
 $stagingRoot = Join-Path $env:TEMP ("sgytr1_" + [Guid]::NewGuid().ToString("N"))

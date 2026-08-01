@@ -10,8 +10,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File extras\glitch-canvas-player\
 
 ## Outputs
 
-- extras/glitch-canvas-player/dist/standalone-glitch-ytonly-r1-installer.exe
-- extras/glitch-canvas-player/dist/standalone-glitch-ytonly-r1-package.zip
+- extras/glitch-canvas-player/dist/glitch-player.exe
+- extras/glitch-canvas-player/dist/glitch-player-package.zip
 - extras/glitch-canvas-player/dist/standalone-glitch-ytonly-r1-portable/
 
 ## Installer Behavior
