@@ -3,7 +3,10 @@ param(
     [string]$OutputDir = "extras\glitch-canvas-player\dist",
     [int]$TargetMaxMb = 95,
     [int]$HardFailMb = 140,
-    [string]$InstallFolderName = "Standalone-Glitch-YouTubeOnly-R1"
+    [string]$InstallFolderName = "Standalone-Glitch-YouTubeOnly-R1",
+    [string]$PublisherLabel = "River Lyle Reuveni & co-pilot",
+    [string]$LicenseLabel = "Freeware usage only",
+    [bool]$SignArtifacts = $true
 )
 
 $ErrorActionPreference = "Stop"
@@ -62,13 +65,13 @@ try {
     Copy-Item -Path $launcherTemplate -Destination (Join-Path $payloadRoot "Launch-Standalone-Glitch-YouTubeOnly-R1.cmd") -Force
     Copy-Item -Path $startScriptTemplate -Destination (Join-Path $payloadRoot "Start-Standalone-Glitch-YouTubeOnly-R1.ps1") -Force
 
-    $authorsText = "Standalone Glitch YouTube-Only R1`nPublisher: River Lyle Reuveni & co-pilot`nAuthored by River Lyle Reuveni and contributors.`n"
+    $authorsText = "Standalone Glitch YouTube-Only R1`nPublisher: $PublisherLabel`nAuthored by River Lyle Reuveni and contributors.`n"
     Set-Content -Path (Join-Path $payloadRoot "AUTHORS.TXT") -Value $authorsText -Encoding ASCII
 
     $freewareNotice = @(
         "Standalone Glitch YouTube-Only R1",
-        "Publisher Label: River Lyle Reuveni & co-pilot",
-        "License Label: Freeware usage only",
+        "Publisher Label: $PublisherLabel",
+        "License Label: $LicenseLabel",
         "",
         "This build is provided as freeware for end-user usage.",
         "No paid license is required to run this application."
@@ -156,7 +159,7 @@ Set-Content -Path (Join-Path `$installRoot 'INSTALL-STATUS.txt') -Value "Install
 
 try {
     Add-Type -AssemblyName System.Windows.Forms
-    [System.Windows.Forms.MessageBox]::Show("Standalone Glitch YouTube-Only R1 installed to:`n`$installRoot`n`nPublisher label:`nRiver Lyle Reuveni & co-pilot`n`nLicense label:`nFreeware usage only`n`nLaunch manually with:`nLaunch-Standalone-Glitch-YouTubeOnly-R1.cmd", 'Install Complete', [System.Windows.Forms.MessageBoxButtons]::OK, [System.Windows.Forms.MessageBoxIcon]::Information) | Out-Null
+    [System.Windows.Forms.MessageBox]::Show("Standalone Glitch YouTube-Only R1 installed to:`n`$installRoot`n`nPublisher label:`n$PublisherLabel`n`nLicense label:`n$LicenseLabel`n`nLaunch manually with:`nLaunch-Standalone-Glitch-YouTubeOnly-R1.cmd", 'Install Complete', [System.Windows.Forms.MessageBoxButtons]::OK, [System.Windows.Forms.MessageBoxIcon]::Information) | Out-Null
 }
 catch {
 }
@@ -267,6 +270,38 @@ Write-Host `$locationText
     & $iexpressPath /N /Q $sedPath | Out-Null
     if (-not (Test-Path $exeArtifactPath)) {
         throw "Installer EXE was not created: $exeArtifactPath"
+    }
+
+    if ($SignArtifacts) {
+        $certSubject = "CN=$PublisherLabel"
+        $cert = Get-ChildItem -Path Cert:\CurrentUser\My |
+            Where-Object { $_.Subject -eq $certSubject -and $_.HasPrivateKey } |
+            Sort-Object -Property NotAfter -Descending |
+            Select-Object -First 1
+
+        if (-not $cert) {
+            $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject $certSubject -CertStoreLocation "Cert:\CurrentUser\My"
+        }
+
+        $signResult = Set-AuthenticodeSignature -FilePath $exeArtifactPath -Certificate $cert -HashAlgorithm SHA256
+        if (-not $signResult -or $signResult.Status -eq 'NotSigned') {
+            throw "Failed to apply Authenticode signature to $exeArtifactPath"
+        }
+
+        $certOut = Join-Path $resolvedOutputDir "River-Lyle-Reuveni-and-copilot-CodeSigning.cer"
+        Export-Certificate -Cert $cert -FilePath $certOut -Force | Out-Null
+
+        $sigStatus = (Get-AuthenticodeSignature -FilePath $exeArtifactPath).Status
+        $hash = (Get-FileHash -Path $exeArtifactPath -Algorithm SHA256).Hash
+        $shaPath = "$exeArtifactPath.sha256.txt"
+        $shaLines = @(
+            "FILE: $exeArtifactName",
+            "SHA256: $hash",
+            "PUBLISHER LABEL: $PublisherLabel",
+            "LICENSE LABEL: $LicenseLabel",
+            "SIGNATURE STATUS: $sigStatus"
+        )
+        Set-Content -Path $shaPath -Value $shaLines -Encoding ASCII
     }
 
     $exeSizeBytes = (Get-Item $exeArtifactPath).Length
