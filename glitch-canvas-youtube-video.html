@@ -23,10 +23,10 @@
   <div id="preset-dropdown-container"> <!-- This is the actual dropdown panel -->
     <div class="preset-bar" id="preset-bar"> <!-- This will be the single row of controls -->
       <div class="current-preset-display" id="current-preset-display">[DEBUG TEXT]</div>
-      <input class="preset-name-input" type="text" placeholder="Preset name..." maxlength="32"/>
-      <button class="preset-nav-btn left" title="Previous preset">&#9664;</button>
+      <input class="preset-name-input" type="text" placeholder="Preset nameâ€¦" maxlength="32"/>
+      <button class="preset-nav-btn left" title="Previous preset">â—€</button>
       <select class="preset-dropdown" aria-label="Select a preset"></select>
-      <button class="preset-nav-btn right" title="Next preset">&#9654;</button>
+      <button class="preset-nav-btn right" title="Next preset">â–¶</button>
       <button class="preset-save-btn">Save</button>
       <button class="preset-delete-btn">Delete</button>
       <button class="preset-delete-all-btn">ALL</button>
@@ -171,7 +171,19 @@ function createPersistentEffect(fn) {
 }
 
 function glitchASCIIArtOverlayFactory(getStrength, isPersistent = false) {
-  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*()_+-=[]{}|;:,.<>?/`~░▒▓█◊◌◎◆◇●○▲△▼▽'.split('');
+  const latin = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*()_+-=[]{}|;\\:\'"<>,./?`~ ';
+  const cyrillic = 'ÐÐ‘Ð’Ð“Ð”Ð•ÐÐ–Ð—Ð˜Ð™ÐšÐ›ÐœÐÐžÐŸÐ Ð¡Ð¢Ð£Ð¤Ð¥Ð¦Ð§Ð¨Ð©ÐªÐ«Ð¬Ð­Ð®Ð¯Ð°Ð±Ð²Ð³Ð´ÐµÑ‘Ð¶Ð·Ð¸Ð¹ÐºÐ»Ð¼Ð½Ð¾Ð¿Ñ€ÑÑ‚ÑƒÑ„Ñ…Ñ†Ñ‡ÑˆÑ‰ÑŠÑ‹ÑŒÑÑŽÑ';
+  const greek = 'Î‘Î’Î“Î”Î•Î–Î—Î˜Î™ÎšÎ›ÎœÎÎžÎŸÎ Î¡Î£Î¤Î¥Î¦Î§Î¨Î©Î±Î²Î³Î´ÎµÎ¶Î·Î¸Î¹ÎºÎ»Î¼Î½Î¾Î¿Ï€ÏÏƒÏ„Ï…Ï†Ï‡ÏˆÏ‰';
+  const katakana = 'ã‚¢ã‚¤ã‚¦ã‚¨ã‚ªã‚«ã‚­ã‚¯ã‚±ã‚³ã‚µã‚·ã‚¹ã‚»ã‚½ã‚¿ãƒãƒ„ãƒ†ãƒˆãƒŠãƒ‹ãƒŒãƒãƒŽãƒãƒ’ãƒ•ãƒ˜ãƒ›ãƒžãƒŸãƒ ãƒ¡ãƒ¢ãƒ¤ãƒ¦ãƒ¨ãƒ©ãƒªãƒ«ãƒ¬ãƒ­ãƒ¯ãƒ²ãƒ³';
+  const hebrew = '××‘×’×“×”×•×–×—×˜×™×›×š×œ×ž×× ×Ÿ×¡×¢×¤×£×¦×¥×§×¨×©×ª';
+  const arabic = 'Ø¡Ø¢Ø£Ø¤Ø¥Ø¦Ø§Ø¨Ø©ØªØ«Ø¬Ø­Ø®Ø¯Ø°Ø±Ø²Ø³Ø´ØµØ¶Ø·Ø¸Ø¹ØºÙÙ‚ÙƒÙ„Ù…Ù†Ù‡ÙˆÙŠØ£Ø¨ØªØ«Ø¬Ø­Ø®Ø¯Ø°Ø±Ø²Ø³Ø´ØµØ¶Ø·Ø¸Ø¹ØºÙÙ‚ÙƒÙ„Ù…Ù†Ù‡ÙˆÙŠ';
+  const devanagari = 'à¤…à¤†à¤‡à¤ˆà¤‰à¤Šà¤‹à¤à¤à¤“à¤”à¤•à¤–à¤—à¤˜à¤™à¤šà¤›à¤œà¤à¤žà¤Ÿà¤ à¤¡à¤¢à¤£à¤¤à¤¥à¤¦à¤§à¤¨à¤ªà¤«à¤¬à¤­à¤®à¤¯à¤°à¤²à¤µà¤¶à¤·à¤¸à¤¹';
+  const thai = 'à¸à¸‚à¸ƒà¸„à¸…à¸†à¸‡à¸ˆà¸‰à¸Šà¸‹à¸Œà¸à¸Žà¸à¸à¸‘à¸’à¸“à¸”à¸•à¸–à¸—à¸˜à¸™à¸šà¸›à¸œà¸à¸žà¸Ÿà¸ à¸¡à¸¢à¸£à¸¥à¸§à¸¨à¸©à¸ªà¸«à¸¬à¸­à¸®';
+  const hangul = 'ã„±ã„´ã„·ã„¹ã…ã…‚ã……ã…‡ã…ˆã…Šã…‹ã…Œã…ã…Žã…ã…‘ã…“ã…•ã…—ã…›ã…œã… ã…¡ã…£';
+  const hanzi = 'çš„ä¸€æ˜¯åœ¨ä¸äº†æœ‰å’Œäººè¿™ä¸­å¤§ä¸ºä¸Šä¸ªå›½æˆ‘ä»¥è¦ä»–æ—¶æ¥ç”¨ä»¬ç”Ÿåˆ°ä½œåœ°äºŽå‡ºå°±åˆ†çš„ä¸€æ˜¯åœ¨ä¸äº†æœ‰å’Œäººè¿™ä¸­å¤§ä¸ºä¸Šä¸ªå›½æˆ‘ä»¥è¦ä»–æ—¶æ¥ç”¨ä»¬ç”Ÿåˆ°ä½œåœ°äºŽå‡ºå°±åˆ†çš„ä¸€æ˜¯åœ¨ä¸äº†æœ‰å’Œäººé€™ä¸­å¤§ç‚ºä¸Šå€‹åœ‹æˆ‘ä»¥è¦ä»–æ™‚ä¾†ç”¨å€‘ç”Ÿåˆ°ä½œåœ°æ–¼å‡ºå°±åˆ†';
+  const symbols = 'â–‘â–’â–“â–ˆâ”€â”‚â”Œâ”â””â”˜â”œâ”¤â”¬â”´â”¼â•â•‘â•’â•“â•”â••â•–â•—â•˜â•™â•šâ•›â•œâ•â•žâ•Ÿâ• â•¡â•¢â•£â•¤â•¥â•¦â•§â•¨â•©â•ªâ•«â•¬';
+  const superscript = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*()_+-=[]{};:,./?~ÐÐ‘Ð’Ð“Ð”Ð•ÐÐ–Ð—Ð˜Ð™ÐšÐ›ÐœÐÐžÐŸÐ Ð¡Ð¢Ð£Ð¤Ð¥Ð¦Ð§Ð¨Ð©ÐªÐ«Ð¬Ð­Ð®Ð¯Ð°Ð±Ð²Ð³Ð´ÐµÑ‘Ð¶Ð·Ð¸Ð¹ÐºÐ»Ð¼Ð½Ð¾Ð¿Ñ€ÑÑ‚ÑƒÑ„Ñ…Ñ†Ñ‡ÑˆÑ‰ÑŠÑ‹ÑŒÑÑŽÑÎ‘Î’Î“Î”Î•Î–Î—Î˜Î™ÎšÎ›ÎœÎÎžÎŸÎ Î¡Î£Î¤Î¥Î¦Î§Î¨Î©Î±Î²Î³Î´ÎµÎ¶Î·Î¸Î¹ÎºÎ»Î¼Î½Î¾Î¿Ï€ÏÏƒÏ„Ï…Ï†Ï‡ÏˆÏ‰ã‚¢ã‚¤ã‚¦ã‚¨ã‚ªã‚«ã‚­ã‚¯ã‚±ã‚³ã‚µã‚·ã‚¹ã‚»ã‚½ã‚¿ãƒãƒ„ãƒ†ãƒˆãƒŠãƒ‹ãƒŒãƒãƒŽãƒãƒ’ãƒ•ãƒ˜ãƒ›ãƒžãƒŸãƒ ãƒ¡ãƒ¢ãƒ¤ãƒ¦ãƒ¨ãƒ©ãƒªãƒ«ãƒ¬ãƒ­ãƒ¯ãƒ²ãƒ³Ø§Ø¥Ø¡Ø¢Ø¤Ø¦Ø§Ø¨Ø©ØªØ«Ø¬Ø­Ø®Ø¯Ø°Ø±Ø²Ø³Ø´ØµØ¶Ø·Ø¸Ø¹ØºÙÙ‚ÙƒÙ„Ù…Ù†Ù‡ÙˆÙŠ××‘×’×“×”×•×–×—×˜×™×›×š×œ×ž×× ×Ÿ×¡×¢×¤×£×¦×¥×§×¨×©×ªØ£Ø¨ØªØ«Ø¬Ø­Ø®Ø¯Ø°Ø±Ø²Ø³Ø´ØµØ¶Ø·Ø¸Ø¹ØºÙÙ‚ÙƒÙ„Ù…Ù†Ù‡Ø¡Ø¢Ø£Ø¤Ø¥Ø¦Ø§Ø¨Ø©ØªØ«Ø¬Ø­Ø®Ø¯Ø°Ø±Ø²Ø³Ø´ØµØ¶Ø·Ø¸Ø¹ØºÙÙ‚ÙƒÙ„Ù…Ù†Ù‡ÙˆÙŠÙˆÙŠà¤…à¤†à¤‡à¤ˆà¤‰à¤Šà¤‹à¤à¤à¤“à¤”à¤•à¤–à¤—à¤˜à¤™à¤šà¤›à¤œà¤à¤žà¤Ÿà¤ à¤¡à¤¢à¤£à¤¤à¤¥à¤¦à¤§à¤¨à¤ªà¤«à¤¬à¤­à¤®à¤¯à¤°à¤²à¤µà¤¶à¤·à¤¸à¤¹à¸à¸‚à¸ƒà¸„à¸…à¸†à¸‡à¸ˆà¸‰à¸Šà¸‹à¸Œà¸à¸Žà¸à¸à¸‘à¸’à¸“à¸”à¸•à¸–à¸—à¸˜à¸™à¸šà¸›à¸œà¸à¸žà¸Ÿà¸ à¸¡à¸¢à¸£à¸¥à¸§à¸¨à¸©à¸ªà¸«à¸¬à¸­à¸®ã„±ã„´ã„·ã„¹ã…ã…‚ã……ã…‡ã…ˆã…Šã…‹ã…Œã…ã…Žã…ã…‘ã…“ã…•ã…—ã…›ã…œã… ã…¡ã…£çš„ä¸€æ˜¯åœ¨ä¸äº†æœ‰å’Œäººè¿™ä¸­å¤§ä¸ºä¸Šä¸ªå›½æˆ‘ä»¥è¦ä»–æ—¶æ¥ç”¨ä»¬ç”Ÿåˆ°ä½œåœ°äºŽå‡ºå°±åˆ†çš„ä¸€æ˜¯åœ¨ä¸äº†æœ‰å’Œäººè¿™ä¸­å¤§ä¸ºä¸Šä¸ªå›½æˆ‘ä»¥è¦ä»–æ—¶æ¥ç”¨ä»¬ç”Ÿåˆ°ä½œåœ°äºŽå‡ºå°±åˆ†çš„ä¸€æ˜¯åœ¨ä¸äº†æœ‰å’Œäººé€™ä¸­å¤§ç‚ºä¸Šå€‹åœ‹æˆ‘ä»¥è¦ä»–æ™‚ä¾†ç”¨å€‘ç”Ÿåˆ°ä½œåœ°æ–¼å‡ºå°±åˆ†â–‘â–’â–“â–ˆâ”€â”‚â”Œâ”â””â”˜â”œâ”¤â”¬â”´â”¼â•â•‘â•’â•“â•”â••â•–â•—â•˜â•™â•šâ•›â•œâ•â•žâ•Ÿâ• â•¡â•¢â•£â•¤â•¥â•¦â•§â•¨â•©â•ªâ•«â•¬!#$%&\'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]^_`abcdefghijklmnopqrstuvwxyz{|}~Ã‡Ã¼Ã©Ã¢Ã¤Ã Ã¥Ã§ÃªÃ«Ã¨Ã¯Ã®Ã¬Ã„Ã…Ã‰Ã¦Ã†Ã´Ã¶Ã²Ã»Ã¹Ã¿Ã–ÃœÃ¸Â£Ã˜Ã—Æ’Ã¡Ã­Ã³ÃºÃ±Ã‘ÂªÂºÂ¿Â®Â¬Â½Â¼Â¡Â«Â»â–‘â–’â–“â”‚â”¤ÃÃ‚Ã€Â©â•£â•‘â•—â•Â¢Â¥â”â””â”´â”¬â”œâ”€â”¼Ã£Ãƒâ•šâ•”â•©â•¦â• â•â•¬Â¤Ã°ÃÃŠÃ‹ÃˆÄ±ÃÃŽÃâ”˜â”Œâ–ˆâ–„Â¦ÃŒâ–€Ã“ÃŸÃ”Ã’ÃµÃ•ÂµÃ¾ÃžÃšÃ›Ã™Ã½ÃÂ¯Â´â‰¡Â±â€—Â¾Â¶Â§Ã·Â¸Â°Â¨Â·Â¹Â³Â²â– Ã±Ã‘@Â¿?Â¡:!/Ã¡Ã©Ã­Ã³ÃºÃÃ‰ÃÃ“ÃšÃ¤Ã«Ã¯Ã¶Ã¼Ã„Ã‹ÃÃ–ÃœÂ½Â¼Â¾Â¹Â³Â²Æ’Â±Ã—Ã·$Â£Â¥Â¢Â¤Â®Â©ÂªÂºÂ°\'()[]{}Â«Â» â€¢Ì«Í¡â€¢Ê•Ì«Í¡Ê•â€¢Í“Í¡â€¢Ê”-Ì«Í¡-Ê•â€¢Ì«Í¡â€¢Ê”Ì«Í¡Ê”-Ì«Í¡-Ê”âÂ´â—¡â€¿`âsâ™¥â™ â™¦â™£â™ªâ™«â˜¼â–ºâ—„â†•â€¼Â¶Â§â–¬â†¨â†‘â†“â†’â†âˆŸâ†”â–²â–¼0Â°Â¡Â¿Ã·â‰ˆâ‰ â‰¤â‰¥Â±âˆšâˆ‘âˆâˆ«âˆ‚âˆ†âˆžâ™¥â˜®â˜¯âœžâœ¡â˜ªâ˜¢â˜£âš•âš–âš—âš™âš›â˜˜â˜¢â˜£â˜¤âššâšœâœ âœ¡â˜¥â™€â™‚âš¢âš£âš¤âš¥âš¦âš§âœ‚âœ’âœ‰â˜Žâœ†âœ‡âœˆâœ‰â˜â›´â›·â›¸â™¨â™»âšâš‘âš”âš–âš—âš˜âš™âššâš›âšœâšâšžâšŸâœâœƒâœ„âœ†âœ‡âœˆâœ‰â˜â˜¢â˜£â˜¤â˜¥â˜¦â˜§â˜¨â˜©â˜ªâ˜«â˜¬â˜­â˜®â˜¯â˜¸â˜¹â˜ºâ˜»â˜ºâ˜»â˜ºâ˜ºâ˜¼â˜½â˜¾â™ â™¡â™¢â™£â™¤â™¥â™¦â™§â™ªâ™«â™¬â™­â™®â™¯âšâš‘âš’âš”âš•âš–âš—âš™âššâš›âšœâœ‚âœ„âœ†âœ‰âœŽâœâœ‘âœ“âœ”âœ•âœ–âœ—âœ˜âœ™âœšâœ›âœœâœâœžâœŸâœ âœ¡â˜¥â˜¦â˜§â˜¨â˜©â˜ªâ˜«â˜¬â˜­â˜®â˜¯â˜¸â–‘â–’â–“â–ˆâ–Œâ–â–€â–„â–â–‚â–ƒâ–„â–…â–†â–‡â–ˆâ– â–¡â–²â–³â–¶â–·â–¼â–½â—€â—â—†â—‡â—‹â—â—¦â˜…â˜†â˜Žâ˜â˜¼â˜½â˜¾â™ â™¡â™¢â™£â™¤â™¥â™¦â™§â™ªâ™«â™¬â™­â™®â™¯âšâš‘âš’âš”âš•âš–âš—âš™âššâš›âšœâœ‚âœ„âœ†âœ‰âœŽâœâœ‘âœ“âœ”âœ•âœ–âœ—âœ˜âœ™âœšâœ›âœœâœâœžâœŸâœ âœ¡â˜¥â˜¦â˜§â˜¨â˜©â˜ªâ˜«â˜¬â˜­â˜®â˜¯â˜¸âš°âš±âš™ðŸ—œâš—ðŸ›°âœˆðŸ›©ðŸ•¹ðŸ—œá”‘Ê–á“µâ†¸á’·âŽ“âŠ£â‘â•Žâ‹®ê–Žá’²ãƒª!Â¡á‘‘âˆ·á“­â„¸ Ì£ âšâŠâˆ´ Ì‡/||â¨…';
+  const chars = (latin + cyrillic + greek + katakana + hebrew + arabic + devanagari + thai + hangul + hanzi + symbols + superscript).split('');
   const renderFn = () => {
     const strength = getStrength();
     const spacing = 10 + (1 - strength) * 20;
@@ -1139,147 +1151,6 @@ function glitchHSLRainbowFactory(getStrength, isPersistent = false) {
   return isPersistent ? renderFn : createTimedEffect(renderFn);
 }
 
-function glitchChromaticPulseFactory(getStrength, isPersistent = false) {
-  const tempCanvas = document.createElement('canvas');
-  const tempCtx = tempCanvas.getContext('2d');
-
-  const renderFn = () => {
-    const strength = getStrength();
-    if (strength <= 0) return;
-
-    const w = glitchCanvas.width;
-    const h = glitchCanvas.height;
-    if (tempCanvas.width !== w || tempCanvas.height !== h) {
-      tempCanvas.width = w;
-      tempCanvas.height = h;
-    }
-
-    tempCtx.clearRect(0, 0, w, h);
-    tempCtx.drawImage(glitchCanvas, 0, 0);
-
-    const phase = customTime * 0.0032;
-    const split = (2.2 + Math.sin(phase * 1.8) * 1.6) * strength * 3.4;
-    const verticalSkew = Math.cos(phase * 1.25) * strength * 2.6;
-
-    gctx.save();
-    gctx.globalCompositeOperation = 'screen';
-
-    gctx.filter = 'hue-rotate(332deg) saturate(1.35)';
-    gctx.globalAlpha = Math.min(0.13, 0.04 + strength * 0.11);
-    gctx.drawImage(tempCanvas, split, verticalSkew, w, h);
-
-    gctx.filter = 'hue-rotate(170deg) saturate(1.3)';
-    gctx.globalAlpha = Math.min(0.12, 0.03 + strength * 0.1);
-    gctx.drawImage(tempCanvas, -split * 0.8, -verticalSkew * 0.65, w, h);
-
-    gctx.filter = 'contrast(1.08) saturate(1.15)';
-    gctx.globalAlpha = Math.min(0.1, 0.02 + strength * 0.08);
-    gctx.drawImage(tempCanvas, Math.sin(phase * 2.5) * strength * 2.2, 0, w, h);
-
-    gctx.restore();
-    gctx.filter = 'none';
-  };
-
-  return isPersistent ? renderFn : createTimedEffect(renderFn);
-}
-
-function glitchLumaTrailsFactory(getStrength, isPersistent = false) {
-  const feedbackCanvas = document.createElement('canvas');
-  const feedbackCtx = feedbackCanvas.getContext('2d');
-
-  const renderFn = () => {
-    const strength = getStrength();
-    if (strength <= 0) return;
-
-    const w = glitchCanvas.width;
-    const h = glitchCanvas.height;
-    if (feedbackCanvas.width !== w || feedbackCanvas.height !== h) {
-      feedbackCanvas.width = w;
-      feedbackCanvas.height = h;
-      feedbackCtx.clearRect(0, 0, w, h);
-    }
-
-    const phase = customTime * 0.0024;
-    const driftX = Math.sin(phase * 1.9) * strength * 3.8;
-    const driftY = Math.cos(phase * 1.4) * strength * 2.8;
-    const fade = 0.05 + (1 - strength) * 0.08;
-
-    feedbackCtx.save();
-    feedbackCtx.globalCompositeOperation = 'source-over';
-    feedbackCtx.fillStyle = `rgba(0, 0, 0, ${fade.toFixed(3)})`;
-    feedbackCtx.fillRect(0, 0, w, h);
-
-    feedbackCtx.globalCompositeOperation = 'lighter';
-    feedbackCtx.globalAlpha = Math.min(0.45, 0.12 + strength * 0.33);
-    feedbackCtx.drawImage(feedbackCanvas, driftX, driftY, w, h);
-
-    feedbackCtx.globalCompositeOperation = 'source-over';
-    feedbackCtx.globalAlpha = Math.min(0.5, 0.15 + strength * 0.35);
-    feedbackCtx.filter = 'saturate(1.08) contrast(1.06)';
-    feedbackCtx.drawImage(glitchCanvas, 0, 0, w, h);
-    feedbackCtx.restore();
-
-    gctx.save();
-    gctx.globalCompositeOperation = 'screen';
-    gctx.globalAlpha = Math.min(0.22, 0.04 + strength * 0.18);
-    gctx.drawImage(feedbackCanvas, 0, 0, w, h);
-    gctx.restore();
-
-    feedbackCtx.filter = 'none';
-  };
-
-  return isPersistent ? renderFn : createTimedEffect(renderFn);
-}
-
-function glitchPrismShatterFactory(getStrength, isPersistent = false) {
-  const tempCanvas = document.createElement('canvas');
-  const tempCtx = tempCanvas.getContext('2d');
-
-  const renderFn = () => {
-    const strength = getStrength();
-    if (strength <= 0) return;
-
-    const w = glitchCanvas.width;
-    const h = glitchCanvas.height;
-    if (tempCanvas.width !== w || tempCanvas.height !== h) {
-      tempCanvas.width = w;
-      tempCanvas.height = h;
-    }
-
-    tempCtx.clearRect(0, 0, w, h);
-    tempCtx.drawImage(glitchCanvas, 0, 0);
-
-    const phase = customTime * 0.002;
-    const shards = 12 + Math.floor(strength * 24);
-    const shardHeight = Math.max(2, Math.floor(h / shards));
-
-    gctx.save();
-    gctx.globalCompositeOperation = 'screen';
-    gctx.globalAlpha = Math.min(0.2, 0.06 + strength * 0.14);
-
-    for (let y = 0; y < h; y += shardHeight) {
-      const ripple = Math.sin(y * 0.019 + phase * 2.2) * strength * 16;
-      const noise = (Math.random() - 0.5) * strength * 8;
-      const shift = ripple + noise;
-      gctx.drawImage(tempCanvas, 0, y, w, shardHeight, shift, y, w, shardHeight);
-    }
-
-    const hue = (phase * 220) % 360;
-    const grad = gctx.createLinearGradient(0, 0, w, 0);
-    grad.addColorStop(0, `hsla(${hue}, 95%, 60%, 0.36)`);
-    grad.addColorStop(0.5, `hsla(${(hue + 120) % 360}, 90%, 56%, 0.22)`);
-    grad.addColorStop(1, `hsla(${(hue + 240) % 360}, 95%, 58%, 0.3)`);
-
-    gctx.globalCompositeOperation = 'soft-light';
-    gctx.globalAlpha = Math.min(0.16, 0.03 + strength * 0.13);
-    gctx.fillStyle = grad;
-    gctx.fillRect(0, 0, w, h);
-    gctx.restore();
-  };
-
-  return isPersistent ? renderFn : createTimedEffect(renderFn);
-}
-
 function glitchStrobeFactory(getStrength, isPersistent = false) {
     const renderFn = () => {
         const strength = getStrength();
@@ -1414,9 +1285,6 @@ const timedEffectsDefs = [
   { name: 'Scanlines', factory: glitchScanlinesFactory, defaultAlpha: 0.4 },
   { name: 'Flash', factory: glitchBrightFlashFactory, defaultAlpha: 0.8 },
   { name: 'HSL Rainbow', factory: glitchHSLRainbowFactory, defaultAlpha: 0.6 },
-  { name: 'Chromatic Pulse', factory: glitchChromaticPulseFactory, defaultAlpha: 0.18 },
-  { name: 'Luma Trails', factory: glitchLumaTrailsFactory, defaultAlpha: 0.14 },
-  { name: 'Prism Shatter', factory: glitchPrismShatterFactory, defaultAlpha: 0.1 },
   { name: 'ASCII', factory: glitchASCIIArtOverlayFactory, defaultAlpha: 0.7 },
   { name: 'Font Burn', factory: glitchFontBurnFactory, defaultAlpha: 1.0 },
   { name: 'Strobe', factory: glitchStrobeFactory, defaultAlpha: 1.0 },

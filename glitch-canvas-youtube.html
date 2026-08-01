@@ -149,7 +149,7 @@ let autoGlitchInterval = null;
 let isContinuallyRandomizing = false;
 let randomTargetAlphas = {};
 let ghostProtocolRandomTarget = ghostProtocolLevel;
-const continualConfluenceEffects = ['Hue/Color Cycle', 'B&W Invert', 'Data Bands', 'VHS Glitch', 'Scanlines', 'Chromatic Pulse', 'Luma Trails', 'Prism Shatter'];
+const continualConfluenceEffects = ['Hue/Color Cycle', 'B&W Invert', 'Data Bands', 'VHS Glitch', 'Scanlines'];
 let youtubeIframeVisibility = 1;
 let youtubeIframeVisibilityTarget = 1;
 let nextRandomizationBehaviorChange = performance.now() + 1200 + Math.random() * 1000;
@@ -315,18 +315,6 @@ function retargetContinualRandomization(now = performance.now()) {
   if (!sliderLocks['Scanlines']) {
     const currentScan = effectAlphas['Scanlines'] ?? 0;
     randomTargetAlphas['Scanlines'] = getDistantTarget(currentScan, 0.08, 0.73);
-  }
-  if (!sliderLocks['Chromatic Pulse']) {
-    const currentChromatic = effectAlphas['Chromatic Pulse'] ?? 0;
-    randomTargetAlphas['Chromatic Pulse'] = getDistantTarget(currentChromatic, 0.08, 0.68);
-  }
-  if (!sliderLocks['Luma Trails']) {
-    const currentLuma = effectAlphas['Luma Trails'] ?? 0;
-    randomTargetAlphas['Luma Trails'] = getDistantTarget(currentLuma, 0.04, 0.52);
-  }
-  if (!sliderLocks['Prism Shatter']) {
-    const currentPrism = effectAlphas['Prism Shatter'] ?? 0;
-    randomTargetAlphas['Prism Shatter'] = getDistantTarget(currentPrism, 0.03, 0.48);
   }
   if (!sliderLocks.global) {
     const currentGlobal = masterOpacity ?? 0.7;
@@ -1640,147 +1628,6 @@ function glitchHSLRainbowFactory(getStrength, isPersistent = false) {
   return isPersistent ? renderFn : createTimedEffect(renderFn);
 }
 
-function glitchChromaticPulseFactory(getStrength, isPersistent = false) {
-  const tempCanvas = document.createElement('canvas');
-  const tempCtx = tempCanvas.getContext('2d');
-
-  const renderFn = () => {
-    const strength = getStrength();
-    if (strength <= 0) return;
-
-    const w = glitchCanvas.width;
-    const h = glitchCanvas.height;
-    if (tempCanvas.width !== w || tempCanvas.height !== h) {
-      tempCanvas.width = w;
-      tempCanvas.height = h;
-    }
-
-    tempCtx.clearRect(0, 0, w, h);
-    tempCtx.drawImage(glitchCanvas, 0, 0);
-
-    const phase = customTime * 0.0032;
-    const split = (2.2 + Math.sin(phase * 1.8) * 1.6) * strength * 3.4;
-    const verticalSkew = Math.cos(phase * 1.25) * strength * 2.6;
-
-    gctx.save();
-    gctx.globalCompositeOperation = 'screen';
-
-    gctx.filter = 'hue-rotate(332deg) saturate(1.35)';
-    gctx.globalAlpha = Math.min(0.13, 0.04 + strength * 0.11);
-    gctx.drawImage(tempCanvas, split, verticalSkew, w, h);
-
-    gctx.filter = 'hue-rotate(170deg) saturate(1.3)';
-    gctx.globalAlpha = Math.min(0.12, 0.03 + strength * 0.1);
-    gctx.drawImage(tempCanvas, -split * 0.8, -verticalSkew * 0.65, w, h);
-
-    gctx.filter = 'contrast(1.08) saturate(1.15)';
-    gctx.globalAlpha = Math.min(0.1, 0.02 + strength * 0.08);
-    gctx.drawImage(tempCanvas, Math.sin(phase * 2.5) * strength * 2.2, 0, w, h);
-
-    gctx.restore();
-    gctx.filter = 'none';
-  };
-
-  return isPersistent ? renderFn : createTimedEffect(renderFn);
-}
-
-function glitchLumaTrailsFactory(getStrength, isPersistent = false) {
-  const feedbackCanvas = document.createElement('canvas');
-  const feedbackCtx = feedbackCanvas.getContext('2d');
-
-  const renderFn = () => {
-    const strength = getStrength();
-    if (strength <= 0) return;
-
-    const w = glitchCanvas.width;
-    const h = glitchCanvas.height;
-    if (feedbackCanvas.width !== w || feedbackCanvas.height !== h) {
-      feedbackCanvas.width = w;
-      feedbackCanvas.height = h;
-      feedbackCtx.clearRect(0, 0, w, h);
-    }
-
-    const phase = customTime * 0.0024;
-    const driftX = Math.sin(phase * 1.9) * strength * 3.8;
-    const driftY = Math.cos(phase * 1.4) * strength * 2.8;
-    const fade = 0.05 + (1 - strength) * 0.08;
-
-    feedbackCtx.save();
-    feedbackCtx.globalCompositeOperation = 'source-over';
-    feedbackCtx.fillStyle = `rgba(0, 0, 0, ${fade.toFixed(3)})`;
-    feedbackCtx.fillRect(0, 0, w, h);
-
-    feedbackCtx.globalCompositeOperation = 'lighter';
-    feedbackCtx.globalAlpha = Math.min(0.45, 0.12 + strength * 0.33);
-    feedbackCtx.drawImage(feedbackCanvas, driftX, driftY, w, h);
-
-    feedbackCtx.globalCompositeOperation = 'source-over';
-    feedbackCtx.globalAlpha = Math.min(0.5, 0.15 + strength * 0.35);
-    feedbackCtx.filter = 'saturate(1.08) contrast(1.06)';
-    feedbackCtx.drawImage(glitchCanvas, 0, 0, w, h);
-    feedbackCtx.restore();
-
-    gctx.save();
-    gctx.globalCompositeOperation = 'screen';
-    gctx.globalAlpha = Math.min(0.22, 0.04 + strength * 0.18);
-    gctx.drawImage(feedbackCanvas, 0, 0, w, h);
-    gctx.restore();
-
-    feedbackCtx.filter = 'none';
-  };
-
-  return isPersistent ? renderFn : createTimedEffect(renderFn);
-}
-
-function glitchPrismShatterFactory(getStrength, isPersistent = false) {
-  const tempCanvas = document.createElement('canvas');
-  const tempCtx = tempCanvas.getContext('2d');
-
-  const renderFn = () => {
-    const strength = getStrength();
-    if (strength <= 0) return;
-
-    const w = glitchCanvas.width;
-    const h = glitchCanvas.height;
-    if (tempCanvas.width !== w || tempCanvas.height !== h) {
-      tempCanvas.width = w;
-      tempCanvas.height = h;
-    }
-
-    tempCtx.clearRect(0, 0, w, h);
-    tempCtx.drawImage(glitchCanvas, 0, 0);
-
-    const phase = customTime * 0.002;
-    const shards = 12 + Math.floor(strength * 24);
-    const shardHeight = Math.max(2, Math.floor(h / shards));
-
-    gctx.save();
-    gctx.globalCompositeOperation = 'screen';
-    gctx.globalAlpha = Math.min(0.2, 0.06 + strength * 0.14);
-
-    for (let y = 0; y < h; y += shardHeight) {
-      const ripple = Math.sin(y * 0.019 + phase * 2.2) * strength * 16;
-      const noise = (Math.random() - 0.5) * strength * 8;
-      const shift = ripple + noise;
-      gctx.drawImage(tempCanvas, 0, y, w, shardHeight, shift, y, w, shardHeight);
-    }
-
-    const hue = (phase * 220) % 360;
-    const grad = gctx.createLinearGradient(0, 0, w, 0);
-    grad.addColorStop(0, `hsla(${hue}, 95%, 60%, 0.36)`);
-    grad.addColorStop(0.5, `hsla(${(hue + 120) % 360}, 90%, 56%, 0.22)`);
-    grad.addColorStop(1, `hsla(${(hue + 240) % 360}, 95%, 58%, 0.3)`);
-
-    gctx.globalCompositeOperation = 'soft-light';
-    gctx.globalAlpha = Math.min(0.16, 0.03 + strength * 0.13);
-    gctx.fillStyle = grad;
-    gctx.fillRect(0, 0, w, h);
-    gctx.restore();
-  };
-
-  return isPersistent ? renderFn : createTimedEffect(renderFn);
-}
-
 function glitchStrobeFactory(getStrength, isPersistent = false) {
     const renderFn = () => {
         const strength = getStrength();
@@ -1940,9 +1787,6 @@ const timedEffectsDefs = [
   { name: 'Scanlines', factory: glitchScanlinesFactory, defaultAlpha: 0.4 },
   { name: 'Flash', factory: glitchBrightFlashFactory, defaultAlpha: 0.8 },
   { name: 'HSL Rainbow', factory: glitchHSLRainbowFactory, defaultAlpha: 0.6 },
-  { name: 'Chromatic Pulse', factory: glitchChromaticPulseFactory, defaultAlpha: 0.18 },
-  { name: 'Luma Trails', factory: glitchLumaTrailsFactory, defaultAlpha: 0.14 },
-  { name: 'Prism Shatter', factory: glitchPrismShatterFactory, defaultAlpha: 0.1 },
   { name: 'ASCII', factory: glitchASCIIArtOverlayFactory, defaultAlpha: 0.7 },
   { name: 'Font Burn', factory: glitchFontBurnFactory, defaultAlpha: 1.0 },
   { name: 'Strobe', factory: glitchStrobeFactory, defaultAlpha: 1.0 },
