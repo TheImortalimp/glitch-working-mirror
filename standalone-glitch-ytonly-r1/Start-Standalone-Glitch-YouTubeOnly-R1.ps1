@@ -4,9 +4,41 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+function Clear-MarkOfWeb {
+    param([string]$RootPath)
+
+    if ([string]::IsNullOrWhiteSpace($RootPath)) {
+        return
+    }
+
+    if (-not (Test-Path $RootPath)) {
+        return
+    }
+
+    try {
+        Get-ChildItem -Path $RootPath -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object {
+            try {
+                Unblock-File -Path $_.FullName -ErrorAction SilentlyContinue
+            }
+            catch {
+            }
+            try {
+                Remove-Item -Path $_.FullName -Stream Zone.Identifier -ErrorAction SilentlyContinue
+            }
+            catch {
+            }
+        }
+    }
+    catch {
+    }
+}
+
 if ([string]::IsNullOrWhiteSpace($WebUiRoot)) {
     $WebUiRoot = Join-Path $PSScriptRoot "webui"
 }
+
+Clear-MarkOfWeb -RootPath $PSScriptRoot
+Clear-MarkOfWeb -RootPath $WebUiRoot
 
 $entryPath = Join-Path $WebUiRoot "glitch-canvas-youtube.html"
 if (-not (Test-Path $entryPath)) {

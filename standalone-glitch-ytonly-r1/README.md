@@ -20,3 +20,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File extras\glitch-canvas-player\
 - Writes INSTALL-LOCATION.txt into the install root
 - Shows an install-complete popup with the full path
 - Launches the host shell after install
+
+## Windows 11 Note
+
+- If files are downloaded from the internet, Windows may attach Mark-of-the-Web metadata.
+- The launcher now attempts to clear this metadata from the app folder before start.
+- For best results, download the ZIP release assets and extract, then run `Launch-Standalone-Glitch-YouTubeOnly-R1.cmd` from the extracted folder.

@@ -158,6 +158,23 @@ Set-Content -Path (Join-Path `$installRoot 'INSTALL-LOCATION.txt') -Value `$loca
 Set-Content -Path (Join-Path `$installRoot 'INSTALL-STATUS.txt') -Value "Install verification: OK" -Encoding ASCII
 
 try {
+    Get-ChildItem -Path `$installRoot -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object {
+        try {
+            Unblock-File -Path `$_.FullName -ErrorAction SilentlyContinue
+        }
+        catch {
+        }
+        try {
+            Remove-Item -Path `$_.FullName -Stream Zone.Identifier -ErrorAction SilentlyContinue
+        }
+        catch {
+        }
+    }
+}
+catch {
+}
+
+try {
     Add-Type -AssemblyName System.Windows.Forms
     [System.Windows.Forms.MessageBox]::Show("Standalone Glitch YouTube-Only R1 installed to:`n`$installRoot`n`nPublisher label:`n$PublisherLabel`n`nLicense label:`n$LicenseLabel`n`nLaunch manually with:`nLaunch-Standalone-Glitch-YouTubeOnly-R1.cmd", 'Install Complete', [System.Windows.Forms.MessageBoxButtons]::OK, [System.Windows.Forms.MessageBoxIcon]::Information) | Out-Null
 }

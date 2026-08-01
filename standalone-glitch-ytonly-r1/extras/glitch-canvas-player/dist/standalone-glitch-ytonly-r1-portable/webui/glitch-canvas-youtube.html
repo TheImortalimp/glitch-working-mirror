@@ -52,13 +52,13 @@
 <div id="ytWarpShell"><div id="ytFrame"><div id="ytPlayerMount"></div></div></div>
 <canvas id="glitchCanvas"></canvas>
 </div>
-<a href="index.html" id="wired-btn" class="wired-button"><strong>&lt;-WIRED</strong></a>
+<a href="/index.html" id="wired-btn" class="wired-button"><strong>&lt;-WIRED</strong></a>
 
 <input id="ytInput" type="text" placeholder="Paste YouTube Link Here" />
 <button id="startBtn">Start and Play</button>
-<button id="openFileBtn">Open Local MP3/MP4</button>
+<button id="openFileBtn">Open *.* Local (MP3/MP4)</button>
 <label for="fileInput" class="visually-hidden">Select a local MP3 or MP4 file</label>
-<input type="file" id="fileInput" accept="video/*,audio/*" title="Select a local MP3 or MP4 file" />
+<input type="file" id="fileInput" accept="video/*,audio/*,.mp4,.mp3" title="Select a local media file" />
 <button id="randomizeBtn" class="wired-button">Randomize</button>
 <button id="autoGlitchBtn" class="wired-button">Auto Glitch: OFF</button>
 <button id="continualRandomizeBtn" class="wired-button">Continual Randomization: OFF</button>
@@ -94,47 +94,153 @@ const ytInput = document.getElementById('ytInput');
 const startBtn = document.getElementById('startBtn');
 const openFileBtn = document.getElementById('openFileBtn');
 const fileInput = document.getElementById('fileInput');
+let currentLocalMediaUrl = null;
+let currentArtworkUrl = null;
 
-const YOUTUBE_ALLOWED_HOSTS = new Set([
-  'youtube.com',
-  'www.youtube.com',
-  'm.youtube.com',
-  'music.youtube.com',
-  'youtu.be',
-  'www.youtu.be'
-]);
-
-function normalizeYouTubeInput(input) {
-  if (!input) return '';
-  const trimmed = input.trim();
-  if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) {
-    return `https://www.youtube.com/watch?v=${trimmed}`;
+function cleanupLocalMediaUrl() {
+  if (!currentLocalMediaUrl) return;
+  try {
+    URL.revokeObjectURL(currentLocalMediaUrl);
+  } catch (err) {
   }
-  return trimmed;
+  currentLocalMediaUrl = null;
 }
 
-function isAllowedYouTubeInput(input) {
-  const normalized = normalizeYouTubeInput(input);
-  if (!normalized) return false;
+function cleanupArtworkUrl() {
+  if (!currentArtworkUrl) return;
   try {
-    const parsed = new URL(normalized);
-    if (!/^https?:$/.test(parsed.protocol)) return false;
-    return YOUTUBE_ALLOWED_HOSTS.has(parsed.hostname.toLowerCase());
-  } catch {
-    return false;
+    URL.revokeObjectURL(currentArtworkUrl);
+  } catch (err) {
   }
+  currentArtworkUrl = null;
+}
+
+function readSyncSafeInt(view, offset) {
+  return ((view.getUint8(offset) & 0x7f) << 21)
+    | ((view.getUint8(offset + 1) & 0x7f) << 14)
+    | ((view.getUint8(offset + 2) & 0x7f) << 7)
+    | (view.getUint8(offset + 3) & 0x7f);
+}
+
+function readUint32BE(view, offset) {
+  return (view.getUint8(offset) << 24)
+    | (view.getUint8(offset + 1) << 16)
+    | (view.getUint8(offset + 2) << 8)
+    | view.getUint8(offset + 3);
+}
+
+function findNullTerminator(bytes, start) {
+  for (let i = start; i < bytes.length; i++) {
+    if (bytes[i] === 0x00) return i;
+  }
+  return -1;
+}
+
+function extractApicBlobFromFrame(frameBytes) {
+  if (!frameBytes || frameBytes.length < 8) return null;
+  const textEncoding = frameBytes[0];
+  const mimeEnd = findNullTerminator(frameBytes, 1);
+  if (mimeEnd <= 1) return null;
+
+  const mime = new TextDecoder('iso-8859-1').decode(frameBytes.slice(1, mimeEnd)).trim();
+  let offset = mimeEnd + 1;
+  if (offset >= frameBytes.length) return null;
+
+  // Skip picture type byte.
+  offset += 1;
+
+  // Skip description according to text encoding.
+  if (textEncoding === 0x00 || textEncoding === 0x03) {
+    const descEnd = findNullTerminator(frameBytes, offset);
+    offset = descEnd === -1 ? frameBytes.length : descEnd + 1;
+  } else {
+    while (offset + 1 < frameBytes.length) {
+      if (frameBytes[offset] === 0x00 && frameBytes[offset + 1] === 0x00) {
+        offset += 2;
+        break;
+      }
+      offset += 2;
+    }
+  }
+
+  if (offset >= frameBytes.length) return null;
+  const imageData = frameBytes.slice(offset);
+  if (!imageData.length) return null;
+
+  const normalizedMime = mime || 'image/jpeg';
+  return new Blob([imageData], { type: normalizedMime });
+}
+
+async function extractMp3ArtworkObjectUrl(file) {
+  if (!file) return null;
+  const isLikelyMp3 = file.type === 'audio/mpeg' || /\.mp3$/i.test(file.name || '');
+  if (!isLikelyMp3) return null;
+
+  const chunk = file.slice(0, Math.min(file.size, 2 * 1024 * 1024));
+  const buffer = await chunk.arrayBuffer();
+  const bytes = new Uint8Array(buffer);
+  const view = new DataView(buffer);
+
+  if (bytes.length < 10) return null;
+  if (bytes[0] !== 0x49 || bytes[1] !== 0x44 || bytes[2] !== 0x33) return null; // ID3
+
+  const version = bytes[3];
+  if (version !== 3 && version !== 4) return null;
+  const tagSize = readSyncSafeInt(view, 6);
+  let cursor = 10;
+  const end = Math.min(bytes.length, 10 + tagSize);
+
+  while (cursor + 10 <= end) {
+    const frameId = String.fromCharCode(bytes[cursor], bytes[cursor + 1], bytes[cursor + 2], bytes[cursor + 3]);
+    if (!/^[A-Z0-9]{4}$/.test(frameId)) break;
+
+    const frameSize = version === 4 ? readSyncSafeInt(view, cursor + 4) : readUint32BE(view, cursor + 4);
+    if (frameSize <= 0) break;
+
+    const frameDataStart = cursor + 10;
+    const frameDataEnd = frameDataStart + frameSize;
+    if (frameDataEnd > end) break;
+
+    if (frameId === 'APIC') {
+      const frameBytes = bytes.slice(frameDataStart, frameDataEnd);
+      const blob = extractApicBlobFromFrame(frameBytes);
+      if (blob) {
+        return URL.createObjectURL(blob);
+      }
+    }
+
+    cursor = frameDataEnd;
+  }
+
+  return null;
 }
 
 openFileBtn.addEventListener('click', () => {
   fileInput.click();
 });
 
-fileInput.addEventListener('change', (event) => {
+fileInput.addEventListener('change', async (event) => {
   const file = event.target.files[0];
   if (file) {
+    cleanupLocalMediaUrl();
+    cleanupArtworkUrl();
+
     const url = URL.createObjectURL(file);
+    currentLocalMediaUrl = url;
+
+    video.removeAttribute('poster');
+
+    try {
+      const artworkUrl = await extractMp3ArtworkObjectUrl(file);
+      if (artworkUrl) {
+        currentArtworkUrl = artworkUrl;
+        video.poster = artworkUrl;
+      }
+    } catch (err) {
+      console.warn('Could not read MP3 embedded artwork:', err);
+    }
+
     video.src = url;
-    video.muted = false;
     video.loop = true;
     video.addEventListener('canplay', () => {
       activatePlaybackUi('local');
@@ -180,7 +286,7 @@ let autoGlitchInterval = null;
 let isContinuallyRandomizing = false;
 let randomTargetAlphas = {};
 let ghostProtocolRandomTarget = ghostProtocolLevel;
-const continualConfluenceEffects = ['Hue/Color Cycle', 'B&W Invert', 'Data Bands', 'VHS Glitch', 'Scanlines', 'Chromatic Pulse', 'Luma Trails', 'Prism Shatter'];
+const continualConfluenceEffects = ['Hue/Color Cycle', 'B&W Invert', 'Data Bands', 'VHS Glitch', 'Scanlines'];
 let youtubeIframeVisibility = 1;
 let youtubeIframeVisibilityTarget = 1;
 let nextRandomizationBehaviorChange = performance.now() + 1200 + Math.random() * 1000;
@@ -346,18 +452,6 @@ function retargetContinualRandomization(now = performance.now()) {
   if (!sliderLocks['Scanlines']) {
     const currentScan = effectAlphas['Scanlines'] ?? 0;
     randomTargetAlphas['Scanlines'] = getDistantTarget(currentScan, 0.08, 0.73);
-  }
-  if (!sliderLocks['Chromatic Pulse']) {
-    const currentChromatic = effectAlphas['Chromatic Pulse'] ?? 0;
-    randomTargetAlphas['Chromatic Pulse'] = getDistantTarget(currentChromatic, 0.08, 0.68);
-  }
-  if (!sliderLocks['Luma Trails']) {
-    const currentLuma = effectAlphas['Luma Trails'] ?? 0;
-    randomTargetAlphas['Luma Trails'] = getDistantTarget(currentLuma, 0.04, 0.52);
-  }
-  if (!sliderLocks['Prism Shatter']) {
-    const currentPrism = effectAlphas['Prism Shatter'] ?? 0;
-    randomTargetAlphas['Prism Shatter'] = getDistantTarget(currentPrism, 0.03, 0.48);
   }
   if (!sliderLocks.global) {
     const currentGlobal = masterOpacity ?? 0.7;
@@ -1671,147 +1765,6 @@ function glitchHSLRainbowFactory(getStrength, isPersistent = false) {
   return isPersistent ? renderFn : createTimedEffect(renderFn);
 }
 
-function glitchChromaticPulseFactory(getStrength, isPersistent = false) {
-  const tempCanvas = document.createElement('canvas');
-  const tempCtx = tempCanvas.getContext('2d');
-
-  const renderFn = () => {
-    const strength = getStrength();
-    if (strength <= 0) return;
-
-    const w = glitchCanvas.width;
-    const h = glitchCanvas.height;
-    if (tempCanvas.width !== w || tempCanvas.height !== h) {
-      tempCanvas.width = w;
-      tempCanvas.height = h;
-    }
-
-    tempCtx.clearRect(0, 0, w, h);
-    tempCtx.drawImage(glitchCanvas, 0, 0);
-
-    const phase = customTime * 0.0032;
-    const split = (2.2 + Math.sin(phase * 1.8) * 1.6) * strength * 3.4;
-    const verticalSkew = Math.cos(phase * 1.25) * strength * 2.6;
-
-    gctx.save();
-    gctx.globalCompositeOperation = 'screen';
-
-    gctx.filter = 'hue-rotate(332deg) saturate(1.35)';
-    gctx.globalAlpha = Math.min(0.13, 0.04 + strength * 0.11);
-    gctx.drawImage(tempCanvas, split, verticalSkew, w, h);
-
-    gctx.filter = 'hue-rotate(170deg) saturate(1.3)';
-    gctx.globalAlpha = Math.min(0.12, 0.03 + strength * 0.1);
-    gctx.drawImage(tempCanvas, -split * 0.8, -verticalSkew * 0.65, w, h);
-
-    gctx.filter = 'contrast(1.08) saturate(1.15)';
-    gctx.globalAlpha = Math.min(0.1, 0.02 + strength * 0.08);
-    gctx.drawImage(tempCanvas, Math.sin(phase * 2.5) * strength * 2.2, 0, w, h);
-
-    gctx.restore();
-    gctx.filter = 'none';
-  };
-
-  return isPersistent ? renderFn : createTimedEffect(renderFn);
-}
-
-function glitchLumaTrailsFactory(getStrength, isPersistent = false) {
-  const feedbackCanvas = document.createElement('canvas');
-  const feedbackCtx = feedbackCanvas.getContext('2d');
-
-  const renderFn = () => {
-    const strength = getStrength();
-    if (strength <= 0) return;
-
-    const w = glitchCanvas.width;
-    const h = glitchCanvas.height;
-    if (feedbackCanvas.width !== w || feedbackCanvas.height !== h) {
-      feedbackCanvas.width = w;
-      feedbackCanvas.height = h;
-      feedbackCtx.clearRect(0, 0, w, h);
-    }
-
-    const phase = customTime * 0.0024;
-    const driftX = Math.sin(phase * 1.9) * strength * 3.8;
-    const driftY = Math.cos(phase * 1.4) * strength * 2.8;
-    const fade = 0.05 + (1 - strength) * 0.08;
-
-    feedbackCtx.save();
-    feedbackCtx.globalCompositeOperation = 'source-over';
-    feedbackCtx.fillStyle = `rgba(0, 0, 0, ${fade.toFixed(3)})`;
-    feedbackCtx.fillRect(0, 0, w, h);
-
-    feedbackCtx.globalCompositeOperation = 'lighter';
-    feedbackCtx.globalAlpha = Math.min(0.45, 0.12 + strength * 0.33);
-    feedbackCtx.drawImage(feedbackCanvas, driftX, driftY, w, h);
-
-    feedbackCtx.globalCompositeOperation = 'source-over';
-    feedbackCtx.globalAlpha = Math.min(0.5, 0.15 + strength * 0.35);
-    feedbackCtx.filter = 'saturate(1.08) contrast(1.06)';
-    feedbackCtx.drawImage(glitchCanvas, 0, 0, w, h);
-    feedbackCtx.restore();
-
-    gctx.save();
-    gctx.globalCompositeOperation = 'screen';
-    gctx.globalAlpha = Math.min(0.22, 0.04 + strength * 0.18);
-    gctx.drawImage(feedbackCanvas, 0, 0, w, h);
-    gctx.restore();
-
-    feedbackCtx.filter = 'none';
-  };
-
-  return isPersistent ? renderFn : createTimedEffect(renderFn);
-}
-
-function glitchPrismShatterFactory(getStrength, isPersistent = false) {
-  const tempCanvas = document.createElement('canvas');
-  const tempCtx = tempCanvas.getContext('2d');
-
-  const renderFn = () => {
-    const strength = getStrength();
-    if (strength <= 0) return;
-
-    const w = glitchCanvas.width;
-    const h = glitchCanvas.height;
-    if (tempCanvas.width !== w || tempCanvas.height !== h) {
-      tempCanvas.width = w;
-      tempCanvas.height = h;
-    }
-
-    tempCtx.clearRect(0, 0, w, h);
-    tempCtx.drawImage(glitchCanvas, 0, 0);
-
-    const phase = customTime * 0.002;
-    const shards = 12 + Math.floor(strength * 24);
-    const shardHeight = Math.max(2, Math.floor(h / shards));
-
-    gctx.save();
-    gctx.globalCompositeOperation = 'screen';
-    gctx.globalAlpha = Math.min(0.2, 0.06 + strength * 0.14);
-
-    for (let y = 0; y < h; y += shardHeight) {
-      const ripple = Math.sin(y * 0.019 + phase * 2.2) * strength * 16;
-      const noise = (Math.random() - 0.5) * strength * 8;
-      const shift = ripple + noise;
-      gctx.drawImage(tempCanvas, 0, y, w, shardHeight, shift, y, w, shardHeight);
-    }
-
-    const hue = (phase * 220) % 360;
-    const grad = gctx.createLinearGradient(0, 0, w, 0);
-    grad.addColorStop(0, `hsla(${hue}, 95%, 60%, 0.36)`);
-    grad.addColorStop(0.5, `hsla(${(hue + 120) % 360}, 90%, 56%, 0.22)`);
-    grad.addColorStop(1, `hsla(${(hue + 240) % 360}, 95%, 58%, 0.3)`);
-
-    gctx.globalCompositeOperation = 'soft-light';
-    gctx.globalAlpha = Math.min(0.16, 0.03 + strength * 0.13);
-    gctx.fillStyle = grad;
-    gctx.fillRect(0, 0, w, h);
-    gctx.restore();
-  };
-
-  return isPersistent ? renderFn : createTimedEffect(renderFn);
-}
-
 function glitchStrobeFactory(getStrength, isPersistent = false) {
     const renderFn = () => {
         const strength = getStrength();
@@ -1971,9 +1924,6 @@ const timedEffectsDefs = [
   { name: 'Scanlines', factory: glitchScanlinesFactory, defaultAlpha: 0.4 },
   { name: 'Flash', factory: glitchBrightFlashFactory, defaultAlpha: 0.8 },
   { name: 'HSL Rainbow', factory: glitchHSLRainbowFactory, defaultAlpha: 0.6 },
-  { name: 'Chromatic Pulse', factory: glitchChromaticPulseFactory, defaultAlpha: 0.18 },
-  { name: 'Luma Trails', factory: glitchLumaTrailsFactory, defaultAlpha: 0.14 },
-  { name: 'Prism Shatter', factory: glitchPrismShatterFactory, defaultAlpha: 0.1 },
   { name: 'ASCII', factory: glitchASCIIArtOverlayFactory, defaultAlpha: 0.7 },
   { name: 'Font Burn', factory: glitchFontBurnFactory, defaultAlpha: 1.0 },
   { name: 'Strobe', factory: glitchStrobeFactory, defaultAlpha: 1.0 },
@@ -2744,157 +2694,154 @@ autoGlitchBtn.addEventListener('click', () => {
 });
 
 let player;
-let isApiReady = false; // Flag to check if the YouTube API is loaded
+let isApiReady = false; // Kept for backward compatibility with global callback.
+const YOUTUBE_ALLOWED_HOSTS = new Set([
+  'youtube.com',
+  'www.youtube.com',
+  'm.youtube.com',
+  'music.youtube.com',
+  'youtu.be',
+  'www.youtu.be'
+]);
+const YOUTUBE_ID_REGEX = /^[a-zA-Z0-9_-]{11}$/;
+
+function normalizeYouTubeInput(input) {
+  const trimmed = (input || '').trim();
+  if (!trimmed) return '';
+  if (YOUTUBE_ID_REGEX.test(trimmed)) {
+    return `https://www.youtube.com/watch?v=${trimmed}`;
+  }
+  return trimmed;
+}
+
+function extractVideoIdFromPath(pathName) {
+  const parts = (pathName || '').split('/').filter(Boolean);
+  if (parts.length < 2) return '';
+  const route = parts[0].toLowerCase();
+  if (route === 'shorts' || route === 'live' || route === 'embed') {
+    return YOUTUBE_ID_REGEX.test(parts[1]) ? parts[1] : '';
+  }
+  return '';
+}
+
+function parseYouTubePlaybackTarget(url, loop = false) {
+  const normalized = normalizeYouTubeInput(url);
+  if (!normalized) return null;
+
+  let parsed;
+  try {
+    parsed = new URL(normalized);
+  } catch (err) {
+    return null;
+  }
+
+  const host = parsed.hostname.toLowerCase();
+  if (!YOUTUBE_ALLOWED_HOSTS.has(host)) {
+    return null;
+  }
+
+  let playlistId = parsed.searchParams.get('list') || '';
+  let videoId = '';
+
+  if (host.endsWith('youtu.be')) {
+    const shortId = parsed.pathname.replace(/^\//, '').split('/')[0] || '';
+    if (YOUTUBE_ID_REGEX.test(shortId)) {
+      videoId = shortId;
+    }
+  }
+
+  if (!videoId) {
+    const fromV = parsed.searchParams.get('v') || '';
+    if (YOUTUBE_ID_REGEX.test(fromV)) {
+      videoId = fromV;
+    }
+  }
+
+  if (!videoId) {
+    videoId = extractVideoIdFromPath(parsed.pathname);
+  }
+
+  if (playlistId && !/^[a-zA-Z0-9_-]+$/.test(playlistId)) {
+    playlistId = '';
+  }
+
+  if (!videoId && !playlistId) {
+    return null;
+  }
+
+  const params = new URLSearchParams();
+  params.set('autoplay', '1');
+  params.set('controls', '0');
+  params.set('modestbranding', '1');
+  params.set('rel', '0');
+  params.set('playsinline', '1');
+  params.set('iv_load_policy', '3');
+  if (isHttpOrigin()) {
+    params.set('origin', window.location.origin);
+  }
+
+  let embedUrl = '';
+  if (playlistId) {
+    params.set('list', playlistId);
+    params.set('listType', 'playlist');
+    if (loop) {
+      params.set('loop', '1');
+      if (videoId) {
+        params.set('playlist', videoId);
+      }
+    }
+    embedUrl = `https://www.youtube.com/embed/videoseries?${params.toString()}`;
+  } else {
+    if (loop) {
+      params.set('loop', '1');
+      params.set('playlist', videoId);
+    }
+    embedUrl = `https://www.youtube.com/embed/${videoId}?${params.toString()}`;
+  }
+
+  return { videoId, playlistId, embedUrl };
+}
+
+function destroyYouTubePlayerSafely() {
+  if (player && typeof player.destroy === 'function') {
+    try {
+      player.destroy();
+    } catch (err) {
+    }
+  }
+  player = null;
+}
+
+function launchYouTubeEmbed(target) {
+  destroyYouTubePlayerSafely();
+  if (!ytPlayerMount) return;
+  ytPlayerMount.innerHTML = '';
+  const frame = document.createElement('iframe');
+  frame.src = target.embedUrl;
+  frame.title = 'YouTube Video Player';
+  frame.setAttribute('allow', 'autoplay; encrypted-media; picture-in-picture; fullscreen');
+  frame.setAttribute('allowfullscreen', 'true');
+  frame.setAttribute('referrerpolicy', isHttpOrigin() ? 'strict-origin-when-cross-origin' : 'origin');
+  frame.style.width = '100%';
+  frame.style.height = '100%';
+  frame.style.border = '0';
+  ytPlayerMount.appendChild(frame);
+  activatePlaybackUi('youtube');
+}
 
 function onYouTubeIframeAPIReady() {
     isApiReady = true;
-    // We will now initialize the player inside startPlayback when it's first needed.
 }
 
 function startPlayback(url, loop = false) {
-  const normalizedUrl = normalizeYouTubeInput(url);
-  if (!isAllowedYouTubeInput(normalizedUrl)) {
-    showNotificationMessage('YouTube-only network mode: use youtube.com or youtu.be links/IDs. Local MP3/MP4 is still supported.', 4600);
+  const target = parseYouTubePlaybackTarget(url, loop);
+  if (!target) {
+    alert('Please enter a valid YouTube video, playlist URL, or 11-character video ID');
     return;
   }
 
-  const buildEmbedInfo = (inputUrl, shouldLoop) => {
-    const playlistMatch = inputUrl.match(/[?&]list=([a-zA-Z0-9_-]+)/);
-    const videoMatch = inputUrl.match(/(?:youtube\.com.*[?&]v=|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
-    let videoId = '';
-    let playlistId = '';
-    let embedUrl = '';
-
-    if (playlistMatch) {
-      playlistId = playlistMatch[1];
-      const videoIdMatch = inputUrl.match(/[?&]v=([a-zA-Z0-9_-]+)/);
-      if (videoIdMatch) {
-        videoId = videoIdMatch[1];
-      }
-      embedUrl = `https://www.youtube.com/embed/videoseries?list=${playlistId}&autoplay=1&controls=0&mute=0&enablejsapi=1`;
-      if (videoId) {
-        embedUrl += `&playlist=${videoId}`;
-      }
-      if (shouldLoop) {
-        embedUrl += '&loop=1';
-      }
-    } else if (videoMatch) {
-      videoId = videoMatch[1];
-      embedUrl = `https://www.youtube.com/embed/${videoId}?autoplay=1&controls=0&mute=0&enablejsapi=1`;
-      if (shouldLoop) {
-        embedUrl += `&loop=1&playlist=${videoId}`;
-      }
-    }
-
-    return { videoId, playlistId, embedUrl };
-  };
-
-  const fallbackLoadEmbed = (embedUrl) => {
-    if (!embedUrl || !ytPlayerMount) return;
-    ytPlayerMount.innerHTML = '';
-    const iframe = document.createElement('iframe');
-    iframe.src = embedUrl;
-    iframe.allow = 'autoplay; encrypted-media; picture-in-picture';
-    iframe.allowFullscreen = true;
-    iframe.referrerPolicy = 'strict-origin-when-cross-origin';
-    iframe.style.width = '100%';
-    iframe.style.height = '100%';
-    iframe.style.border = '0';
-    ytPlayerMount.appendChild(iframe);
-    activatePlaybackUi('youtube');
-    showNotificationMessage('YouTube fallback player engaged.', 2600);
-  };
-
-  const embedInfo = buildEmbedInfo(normalizedUrl, loop);
-  if (!embedInfo.videoId && !embedInfo.playlistId) {
-    alert('Please enter a valid YouTube video or playlist URL');
-    return;
-  }
-
-    if (!isApiReady) {
-        console.log("YouTube API is not ready yet.");
-        let retries = Number(window.__ytApiRetryCount || 0);
-        retries += 1;
-        window.__ytApiRetryCount = retries;
-        if (retries >= 16) {
-            window.__ytApiRetryCount = 0;
-            fallbackLoadEmbed(embedInfo.embedUrl);
-            return;
-        }
-        setTimeout(() => startPlayback(normalizedUrl, loop), 250);
-        return;
-    }
-    window.__ytApiRetryCount = 0;
-
-    const videoId = embedInfo.videoId;
-    const playlistId = embedInfo.playlistId;
-    let playerVars = {
-        controls: 0,
-        rel: 0,
-        showinfo: 0,
-        modestbranding: 1,
-        autoplay: 1, // Explicitly set autoplay
-        loop: loop ? 1 : 0,
-        enablejsapi: 1,
-        playsinline: 1
-    };
-    const origin = window.location.protocol.startsWith('http') ? window.location.origin : undefined;
-    if (origin) {
-      playerVars.origin = origin;
-    }
-
-    if (playlistId) {
-        playerVars.listType = 'playlist';
-        playerVars.list = playlistId;
-    } else if (videoId) {
-        if (loop) {
-            playerVars.playlist = videoId; // Required for single video loop
-        }
-    }
-
-    // If player doesn't exist, create it.
-    if (!player) {
-        const playerConfig = {
-            height: '100%',
-            width: '100%',
-            playerVars: playerVars,
-            events: {
-                'onReady': onPlayerReady,
-                'onStateChange': onPlayerStateChange
-            }
-        };
-        if (videoId) {
-            playerConfig.videoId = videoId;
-        }
-        try {
-          player = new YT.Player('ytPlayerMount', playerConfig);
-        } catch (error) {
-          console.warn('YT API player creation failed, using fallback iframe.', error);
-          fallbackLoadEmbed(embedInfo.embedUrl);
-          return;
-        }
-    } else { // If player exists, just load the new video or playlist
-        try {
-          player.unMute(); // Ensure it's unmuted for the new video
-          player.setVolume(100);
-          if (playlistId) {
-            player.loadPlaylist({
-              list: playlistId,
-              listType: 'playlist',
-              index: 0,
-              startSeconds: 0,
-            });
-          } else {
-            player.loadVideoById(videoId);
-          }
-        } catch (error) {
-          console.warn('YT API playback call failed, using fallback iframe.', error);
-          fallbackLoadEmbed(embedInfo.embedUrl);
-          return;
-        }
-    }
-
-    activatePlaybackUi('youtube');
+  launchYouTubeEmbed(target);
+  showNotificationMessage('Loading YouTube in embedded app shell.', 2200);
 }
 
 function onPlayerReady(event) {
@@ -3077,17 +3024,8 @@ requestAnimationFrame(() => {
 document.addEventListener('DOMContentLoaded', () => {
   resize();
   refreshEffectsLoop();
-  if (!isHttpOrigin()) {
-    showNotificationMessage('Running in packaged file mode. YouTube embed playback may depend on browser policy.', 4800);
-  }
+  showNotificationMessage('Embedded YouTube mode active. Paste any embeddable YouTube link or ID.', 4200);
   loadPresetsFromStorage();
-
-  if (wiredBtn) {
-    wiredBtn.addEventListener('click', (event) => {
-      event.preventDefault();
-      window.location.assign('index.html');
-    });
-  }
 
     const hiddenUrl = 'https://www.youtube.com/watch?v=DmStNF35o1w';
     const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
