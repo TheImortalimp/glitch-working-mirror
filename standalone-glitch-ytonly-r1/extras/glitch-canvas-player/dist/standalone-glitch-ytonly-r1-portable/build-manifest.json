@@ -1,0 +1,7 @@
+﻿{
+    "generatedAtUtc":  "2026-08-01T11:28:37.6411165Z",
+    "hardFailMb":  140,
+    "targetMaxMb":  95,
+    "name":  "standalone glitch youtube-only r1",
+    "installerInstallsToDesktop":  true
+}

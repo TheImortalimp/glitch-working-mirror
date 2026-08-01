@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Standalone Glitch YouTube-Only R1</title>
+  <style>
+    :root {
+      --bg0: #05070c;
+      --bg1: #0f1c24;
+      --line: #6bf4ff;
+      --text: #dff8ff;
+      --accent: #ffb15d;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      color: var(--text);
+      font-family: "Segoe UI", Tahoma, Verdana, sans-serif;
+      background:
+        radial-gradient(circle at 20% 15%, rgba(107, 244, 255, 0.14), transparent 36%),
+        radial-gradient(circle at 78% 78%, rgba(255, 177, 93, 0.12), transparent 38%),
+        linear-gradient(140deg, var(--bg0), var(--bg1));
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+    }
+    .panel {
+      width: min(560px, calc(100vw - 30px));
+      border: 1px solid rgba(107, 244, 255, 0.35);
+      border-radius: 14px;
+      background: rgba(6, 16, 24, 0.8);
+      backdrop-filter: blur(4px);
+      padding: 18px;
+      box-shadow: 0 14px 30px rgba(0, 0, 0, 0.35);
+    }
+    h1 {
+      margin: 0 0 10px;
+      font-size: 1rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    p {
+      margin: 0 0 14px;
+      font-size: 0.9rem;
+      opacity: 0.88;
+      line-height: 1.5;
+    }
+    .actions {
+      display: grid;
+      gap: 10px;
+    }
+    a {
+      text-decoration: none;
+      text-align: center;
+      padding: 12px;
+      border-radius: 9px;
+      border: 1px solid rgba(107, 244, 255, 0.4);
+      color: var(--text);
+      background: rgba(9, 27, 40, 0.82);
+      transition: border-color 120ms ease, transform 120ms ease;
+    }
+    a:hover {
+      border-color: var(--accent);
+      transform: translateY(-1px);
+    }
+  </style>
+</head>
+<body>
+  <section class="panel">
+    <h1>Standalone Glitch YouTube-Only R1</h1>
+    <p>Select a visual profile for YouTube embedding and glitch effects.</p>
+    <div class="actions">
+      <a href="glitch-canvas-youtube.html">Open Main Visual Framework</a>
+      <a href="glitch-canvas-youtube-video.html">Open Video Visual Framework</a>
+    </div>
+  </section>
+</body>
+</html>
