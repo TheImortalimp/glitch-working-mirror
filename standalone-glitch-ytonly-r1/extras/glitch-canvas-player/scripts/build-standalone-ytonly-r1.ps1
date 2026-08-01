@@ -50,6 +50,7 @@ $zipArtifactName = "glitch-player-package.zip"
 $zipArtifactPath = Join-Path $resolvedOutputDir $zipArtifactName
 $exeArtifactName = "glitch-player.exe"
 $exeArtifactPath = Join-Path $resolvedOutputDir $exeArtifactName
+$cleanLauncherName = "glitch-player.cmd"
 $cleanInstallerDirName = "glitch-player-clean-installer"
 $cleanInstallerDirPath = Join-Path $resolvedOutputDir $cleanInstallerDirName
 $cleanInstallerZipName = "glitch-player-clean-installer.zip"
@@ -68,6 +69,7 @@ try {
 
     Copy-Item -Path $launcherTemplate -Destination (Join-Path $payloadRoot "Launch-Standalone-Glitch-YouTubeOnly-R1.cmd") -Force
     Copy-Item -Path $startScriptTemplate -Destination (Join-Path $payloadRoot "Start-Standalone-Glitch-YouTubeOnly-R1.ps1") -Force
+    Copy-Item -Path $launcherTemplate -Destination (Join-Path $payloadRoot $cleanLauncherName) -Force
 
     $authorsText = "Standalone Glitch YouTube-Only R1`nPublisher: $PublisherLabel`nAuthored by River Lyle Reuveni and contributors.`n"
     Set-Content -Path (Join-Path $payloadRoot "AUTHORS.TXT") -Value $authorsText -Encoding ASCII
@@ -210,6 +212,7 @@ Write-Host `$locationText
         "AUTHORS.TXT",
         "FREEWARE-USAGE-ONLY.txt",
         "build-manifest.json",
+        "$cleanLauncherName",
         "Launch-Standalone-Glitch-YouTubeOnly-R1.cmd",
         "Start-Standalone-Glitch-YouTubeOnly-R1.ps1",
         "webui\\index.html",
@@ -293,7 +296,7 @@ New-Item -ItemType Directory -Force -Path `$installRoot | Out-Null
     'build-manifest.json',
     'checksums.json',
     'VERIFY-SHA256.ps1',
-    'Launch-Standalone-Glitch-YouTubeOnly-R1.cmd',
+    '$cleanLauncherName',
     'Start-Standalone-Glitch-YouTubeOnly-R1.ps1'
 )
 
@@ -326,7 +329,7 @@ Set-Content -Path (Join-Path `$installRoot 'INSTALL-LOCATION.txt') -Value `$loca
 Set-Content -Path (Join-Path `$installRoot 'INSTALL-STATUS.txt') -Value "Install verification: OK" -Encoding ASCII
 
 if (`$LaunchAfterInstall) {
-    `$launcher = Join-Path `$installRoot 'Launch-Standalone-Glitch-YouTubeOnly-R1.cmd'
+    `$launcher = Join-Path `$installRoot '$cleanLauncherName'
     if (Test-Path `$launcher) {
         Start-Process -FilePath `$launcher | Out-Null
     }
@@ -363,7 +366,26 @@ Write-Host `$locationText
         Remove-Item -Path $cleanInstallerDirPath -Recurse -Force -ErrorAction SilentlyContinue
     }
     New-Item -ItemType Directory -Force -Path $cleanInstallerDirPath | Out-Null
-    Copy-Item -Path (Join-Path $payloadRoot "*") -Destination $cleanInstallerDirPath -Recurse -Force
+
+    $cleanInstallerEntries = @(
+        "AUTHORS.TXT",
+        "FREEWARE-USAGE-ONLY.txt",
+        "build-manifest.json",
+        "checksums.json",
+        "VERIFY-SHA256.ps1",
+        "install-clean.cmd",
+        "install-clean.ps1",
+        "$cleanLauncherName",
+        "Start-Standalone-Glitch-YouTubeOnly-R1.ps1",
+        "webui"
+    )
+    foreach ($entry in $cleanInstallerEntries) {
+        $entrySource = Join-Path $payloadRoot $entry
+        if (-not (Test-Path $entrySource)) {
+            throw "Missing clean installer entry: $entry"
+        }
+        Copy-Item -Path $entrySource -Destination (Join-Path $cleanInstallerDirPath $entry) -Recurse -Force
+    }
 
     $securityText = @(
         "Standalone Glitch YouTube-Only R1 - Clean Installer",
@@ -373,6 +395,8 @@ Write-Host `$locationText
         "Security transparency:",
         "- No embedded binary payload blobs.",
         "- No encoded self-extracting wrapper.",
+        "- Single installer entrypoint: install-clean.cmd",
+        "- Single launcher entrypoint: $cleanLauncherName",
         "- Checksums are verified by VERIFY-SHA256.ps1 before install.",
         "- Installer script is plain text PowerShell (install-clean.ps1)."
     )

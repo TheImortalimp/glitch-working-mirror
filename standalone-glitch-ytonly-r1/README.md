@@ -18,8 +18,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File extras\glitch-canvas-player\
 ## Recommended Install Path
 
 - Use glitch-player-clean-installer.zip for the cleanest installation flow.
-- Extract and run install-clean.cmd (or install-clean.ps1) from the extracted folder.
+- Extract and run install-clean.cmd from the extracted folder.
 - The clean installer verifies SHA256 checksums before copying files.
+- Clean package design: one installer entrypoint (`install-clean.cmd`) and one launcher entrypoint (`glitch-player.cmd`).
 
 ## Installer Behavior
 
