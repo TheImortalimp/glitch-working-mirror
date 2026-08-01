@@ -1,0 +1,4 @@
+FILE: standalone-glitch-ytonly-r1-portable.zip
+SHA256: D27DCB599EFFC676F81A532BF7F4D0A0D7E66748D5391ECDD1B7E35B67EFB4D7
+PUBLISHER LABEL: River Lyle Reuveni & co-pilot
+LICENSE LABEL: Freeware usage only
