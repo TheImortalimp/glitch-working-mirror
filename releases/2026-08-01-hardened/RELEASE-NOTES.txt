@@ -1,0 +1,5 @@
+Release: hardened youtube embedded app-shell build
+Date: 2026-08-01
+Installer: Glitch-Player-Hardened-Installer-20260801-1448.exe
+SHA256 file: Glitch-Player-Hardened-Installer-20260801-1448.exe.sha256.txt
+Smoke test: install.ps1 payload reported INSTALL-STATUS OK
