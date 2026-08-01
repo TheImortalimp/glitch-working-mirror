@@ -905,11 +905,6 @@ body.ui-controls-hover #wired-btn {
   body.ui-hidden #wired-btn {
     display: none !important; /* Use !important to override existing display properties */
   }
-  .background-svg {
-    position: absolute;
-    z-index: -1;
-  }
-
   /* Final Test UI overrides: smaller buttons + wider slider bars */
   #sliderContainer,
   #ghostProtocolBtn,

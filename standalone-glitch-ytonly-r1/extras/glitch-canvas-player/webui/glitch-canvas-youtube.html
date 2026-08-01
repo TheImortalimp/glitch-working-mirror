@@ -10,18 +10,6 @@
 <script src="https://www.youtube.com/iframe_api"></script>
 </head>
 <body>
-  <svg width="0" height="0" class="background-svg">
-    <filter id="ai-warp-filter" color-interpolation-filters="sRGB">
-      <!-- 1. WARPING STAGE for "twists" and "crunches" -->
-      <feTurbulence id="ai-turbulence-large" type="turbulence" baseFrequency="0.005" numOctaves="1" seed="1" result="large_noise"/>
-      <feTurbulence id="ai-turbulence-small" type="turbulence" baseFrequency="0.05" numOctaves="2" seed="2" result="small_noise"/>
-      <feDisplacementMap in="large_noise" in2="small_noise" scale="40" result="warped_noise"/>
-      <feDisplacementMap id="ai-displacement" in="SourceGraphic" in2="warped_noise" scale="0" xChannelSelector="R" yChannelSelector="G" result="displaced_video"/>
-      <feBlend in="SourceGraphic" in2="displaced_video" mode="screen" result="warped_blend"/>
-      <feColorMatrix id="ai-color-matrix" in="warped_blend" type="hueRotate" values="0"/>
-      <!-- All color/rainbow/blotch/gradient effects removed -->
-    </filter>
-  </svg>
   <button id="preset-toggle-btn">Show Presets</button>
   <div id="preset-dropdown-container"> <!-- This is the actual dropdown panel -->
     <div class="preset-bar" id="preset-bar"> <!-- This will be the single row of controls -->
@@ -254,11 +242,6 @@ const autoGlitchBtn = document.getElementById('autoGlitchBtn');
 const continualRandomizeBtn = document.getElementById('continualRandomizeBtn');
 const aiWarpBtn = document.getElementById('aiWarpBtn');
 
-// AI Warp effect elements
-const feTurbulenceLarge = document.getElementById('ai-turbulence-large');
-const feTurbulenceSmall = document.getElementById('ai-turbulence-small');
-const feDisplacement = document.getElementById('ai-displacement');
-const feColorMatrix = document.getElementById('ai-color-matrix');
 let isAiWarpActive = false;
 const randomSeedSlider = document.getElementById('randomSeedSlider');
 const sliderContainer = document.getElementById('sliderContainer');
@@ -2552,43 +2535,15 @@ function updateGlitchOverlay() {
 }
 
 let aiWarpHue = 0;
-let cachedAiWarpState = { hue: -999, largeFreq: -999, smallFreq: -999, distortion: -999 };
+let cachedAiWarpState = { hue: -999 };
 function updateAiWarpParameters() {
   const currentTime = performance.now();
   const hueStrength = (effectAlphas['Hue/Color Cycle'] ?? 0) * masterOpacity;
   const baseHue = (currentTime * 0.02) % 360;
   aiWarpHue = (baseHue * 0.5 + hueStrength * 260) % 360;
 
-  if (feTurbulenceLarge) {
-    const largeFreq = Math.max(0.0005, 0.0018 + Math.sin(currentTime / 14000) * 0.001 + hueStrength * 0.0008);
-    if (Math.abs(largeFreq - cachedAiWarpState.largeFreq) > 0.00001) {
-      feTurbulenceLarge.setAttribute('baseFrequency', largeFreq.toFixed(4));
-      cachedAiWarpState.largeFreq = largeFreq;
-    }
-  }
-
-  if (feTurbulenceSmall) {
-    const smallFreq = Math.max(0.005, 0.022 + Math.cos(currentTime / 6500) * 0.01 + hueStrength * 0.008);
-    if (Math.abs(smallFreq - cachedAiWarpState.smallFreq) > 0.00001) {
-      feTurbulenceSmall.setAttribute('baseFrequency', smallFreq.toFixed(4));
-      cachedAiWarpState.smallFreq = smallFreq;
-    }
-  }
-
-  if (feColorMatrix && Math.abs(aiWarpHue - cachedAiWarpState.hue) > 0.1) {
-    feColorMatrix.setAttribute('values', aiWarpHue.toString());
+  if (Math.abs(aiWarpHue - cachedAiWarpState.hue) > 0.1) {
     cachedAiWarpState.hue = aiWarpHue;
-  }
-
-  if (feDisplacement) {
-    const warpPulse = (Math.sin(currentTime * 0.001) + 1) / 2;
-    const crunchWave = (Math.sin(currentTime * 0.00062 + 1.4) + 1) / 2;
-    const distortion = 8 + crunchWave * 18 + warpPulse * 14 + hueStrength * 24;
-    const distortionInt = distortion.toFixed(0);
-    if (Math.abs(distortion - cachedAiWarpState.distortion) > 0.5) {
-      feDisplacement.setAttribute('scale', distortionInt);
-      cachedAiWarpState.distortion = distortion;
-    }
   }
 
   applyYouTubeWarpMotion(currentTime, hueStrength);

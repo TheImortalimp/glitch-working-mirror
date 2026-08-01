@@ -6,7 +6,8 @@ param(
     [string]$InstallFolderName = "Standalone-Glitch-YouTubeOnly-R1",
     [string]$PublisherLabel = "River Lyle Reuveni & co-pilot",
     [string]$LicenseLabel = "Freeware usage only",
-    [bool]$SignArtifacts = $false
+    [bool]$SignArtifacts = $false,
+    [bool]$BuildLegacyArtifacts = $false
 )
 
 $ErrorActionPreference = "Stop"
@@ -548,6 +549,15 @@ Write-Host `$locationText
 
     if ($exeSizeMb -gt $TargetMaxMb) {
         throw "EXE package is $exeSizeMb MB, above target limit of $TargetMaxMb MB."
+    }
+
+    if (-not $BuildLegacyArtifacts) {
+        Remove-Item -Path $zipArtifactPath -Force -ErrorAction SilentlyContinue
+        Remove-Item -Path $exeArtifactPath -Force -ErrorAction SilentlyContinue
+        Remove-Item -Path $portableDir -Recurse -Force -ErrorAction SilentlyContinue
+        Remove-Item -Path (Join-Path $resolvedOutputDir "standalone-glitch-ytonly-r1-installer.exe") -Force -ErrorAction SilentlyContinue
+        Remove-Item -Path (Join-Path $resolvedOutputDir "standalone-glitch-ytonly-r1-package.zip") -Force -ErrorAction SilentlyContinue
+        Write-Host "Legacy artifacts removed (clean-only mode enabled)."
     }
 
     Write-Host "Build successful within cap ($TargetMaxMb MB) for ZIP and EXE."

@@ -640,7 +640,3 @@
   body.ui-hidden #aiWarpBtn {
     display: none !important; /* Use !important to override existing display properties */
   }
-  .background-svg {
-    position: absolute;
-    z-index: -1;
-  }

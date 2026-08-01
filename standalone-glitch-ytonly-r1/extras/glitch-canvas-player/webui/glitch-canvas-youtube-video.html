@@ -8,17 +8,6 @@
   <link rel="stylesheet" href="glitch-canvas-youtube-video.css">
 </head>
 <body>
-  <svg width="0" height="0" class="background-svg">
-    <filter id="ai-warp-filter" color-interpolation-filters="sRGB">
-      <!-- 1. WARPING STAGE for "twists" and "crunches" -->
-      <feTurbulence id="ai-turbulence-large" type="turbulence" baseFrequency="0.005" numOctaves="1" seed="1" result="large_noise"/>
-      <feTurbulence id="ai-turbulence-small" type="turbulence" baseFrequency="0.05" numOctaves="2" seed="2" result="small_noise"/>
-      <feDisplacementMap in="large_noise" in2="small_noise" scale="40" result="warped_noise"/>
-      <feDisplacementMap id="ai-displacement" in="SourceGraphic" in2="warped_noise" scale="0" xChannelSelector="R" yChannelSelector="G" result="displaced_video"/>
-      <feColorMatrix id="ai-color-matrix" in="displaced_video" type="hueRotate" values="0"/>
-      <!-- All color/rainbow/blotch/gradient effects removed -->
-    </filter>
-  </svg>
   <button id="preset-toggle-btn">Show Presets</button>
   <div id="preset-dropdown-container"> <!-- This is the actual dropdown panel -->
     <div class="preset-bar" id="preset-bar"> <!-- This will be the single row of controls -->
@@ -77,14 +66,6 @@ const autoGlitchBtn = document.getElementById('autoGlitchBtn');
 const continualRandomizeBtn = document.getElementById('continualRandomizeBtn');
 const aiWarpBtn = document.getElementById('aiWarpBtn');
 
-// AI Warp effect elements
-const feTurbulenceLarge = document.getElementById('ai-turbulence-large');
-const feTurbulenceSmall = document.getElementById('ai-turbulence-small');
-const feDisplacement = document.getElementById('ai-displacement');
-const feColorTurbulence = document.getElementById('ai-color-turbulence');
-const feColorMatrix = document.getElementById('ai-color-matrix');
-const gradStop1 = document.getElementById('grad-stop1');
-const gradStop2 = document.getElementById('grad-stop2');
 let isAiWarpActive = false;
 const randomSeedSlider = document.getElementById('randomSeedSlider');
 const sliderContainer = document.getElementById('sliderContainer');
@@ -1583,25 +1564,6 @@ function mainRenderLoop() {
     });
   }
 
-  if (isAiWarpActive) {
-    // --- Warping animation ("twists" and "crunches")
-    const warpAmount = 50;
-    const largeFreq = 0.002 + Math.sin(customTime / 8000) * 0.0015;
-    const smallFreq = 0.03 + Math.cos(customTime / 3000) * 0.02;
-    if (feTurbulenceLarge) feTurbulenceLarge.setAttribute('baseFrequency', largeFreq);
-    if (feTurbulenceSmall) feTurbulenceSmall.setAttribute('baseFrequency', smallFreq);
-    if (feDisplacement) feDisplacement.setAttribute('scale', warpAmount * masterBeat);
-    
-    // --- Hue/Color Cycle for AI Warp ---
-    const hueStrength = (effectAlphas['Hue/Color Cycle'] ?? 0) * masterOpacity;
-    if (hueStrength > 0.01 && feColorMatrix) {
-        const angle = hueStrength * 360;
-        feColorMatrix.setAttribute('values', angle);
-    } else if (feColorMatrix) {
-        feColorMatrix.setAttribute('values', '0');
-    }
-  }
-  
   applyMasterFilters();
   requestAnimationFrame(mainRenderLoop);
 }
