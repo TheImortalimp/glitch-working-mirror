@@ -4,3 +4,4 @@ Installer: Glitch-Player-Hardened-Installer-20260801-1448.exe
 SHA256 file: Glitch-Player-Hardened-Installer-20260801-1448.exe.sha256.txt
 Smoke test: install.ps1 payload reported INSTALL-STATUS OK
 MP3 artwork update: Added embedded cover art support for local MP3 playback.
+Freeware label update: Publisher 'River Lyle Reuveni & co-pilot' and 'Freeware usage only' notice added to installer payload.

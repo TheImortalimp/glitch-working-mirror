@@ -1,0 +1,4 @@
+FILE: Glitch-Player-Freeware-River-Lyle-Reuveni-and-copilot-20260801-1512.exe
+SHA256: 387B1722F6D0500C66A81AA1A5985B6D1B9789AF4A774C0A9AF34A2F5D0D2E0B
+PUBLISHER LABEL: River Lyle Reuveni & co-pilot
+LICENSE LABEL: Freeware usage only

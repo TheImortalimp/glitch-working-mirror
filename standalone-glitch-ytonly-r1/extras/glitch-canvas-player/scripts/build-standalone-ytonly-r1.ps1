@@ -62,8 +62,18 @@ try {
     Copy-Item -Path $launcherTemplate -Destination (Join-Path $payloadRoot "Launch-Standalone-Glitch-YouTubeOnly-R1.cmd") -Force
     Copy-Item -Path $startScriptTemplate -Destination (Join-Path $payloadRoot "Start-Standalone-Glitch-YouTubeOnly-R1.ps1") -Force
 
-    $authorsText = "Standalone Glitch YouTube-Only R1`nAuthored by River Lyle Reuveni and contributors.`n"
+    $authorsText = "Standalone Glitch YouTube-Only R1`nPublisher: River Lyle Reuveni & co-pilot`nAuthored by River Lyle Reuveni and contributors.`n"
     Set-Content -Path (Join-Path $payloadRoot "AUTHORS.TXT") -Value $authorsText -Encoding ASCII
+
+    $freewareNotice = @(
+        "Standalone Glitch YouTube-Only R1",
+        "Publisher Label: River Lyle Reuveni & co-pilot",
+        "License Label: Freeware usage only",
+        "",
+        "This build is provided as freeware for end-user usage.",
+        "No paid license is required to run this application."
+    )
+    Set-Content -Path (Join-Path $payloadRoot "FREEWARE-USAGE-ONLY.txt") -Value $freewareNotice -Encoding ASCII
 
     $manifest = @{
         name = "standalone glitch youtube-only r1"
@@ -88,6 +98,7 @@ New-Item -ItemType Directory -Force -Path `$installRoot | Out-Null
 `$sourceRoot = Split-Path -Parent `$PSCommandPath
 `$files = @(
     'AUTHORS.TXT',
+    'FREEWARE-USAGE-ONLY.txt',
     'build-manifest.json',
     'Launch-Standalone-Glitch-YouTubeOnly-R1.cmd',
     'Start-Standalone-Glitch-YouTubeOnly-R1.ps1'
@@ -145,7 +156,7 @@ Set-Content -Path (Join-Path `$installRoot 'INSTALL-STATUS.txt') -Value "Install
 
 try {
     Add-Type -AssemblyName System.Windows.Forms
-    [System.Windows.Forms.MessageBox]::Show("Standalone Glitch YouTube-Only R1 installed to:`n`$installRoot`n`nLaunch manually with:`nLaunch-Standalone-Glitch-YouTubeOnly-R1.cmd", 'Install Complete', [System.Windows.Forms.MessageBoxButtons]::OK, [System.Windows.Forms.MessageBoxIcon]::Information) | Out-Null
+    [System.Windows.Forms.MessageBox]::Show("Standalone Glitch YouTube-Only R1 installed to:`n`$installRoot`n`nPublisher label:`nRiver Lyle Reuveni & co-pilot`n`nLicense label:`nFreeware usage only`n`nLaunch manually with:`nLaunch-Standalone-Glitch-YouTubeOnly-R1.cmd", 'Install Complete', [System.Windows.Forms.MessageBoxButtons]::OK, [System.Windows.Forms.MessageBoxIcon]::Information) | Out-Null
 }
 catch {
 }
@@ -178,6 +189,7 @@ Write-Host `$locationText
     }
     New-Item -ItemType Directory -Force -Path $portableDir | Out-Null
     Copy-Item -Path (Join-Path $payloadRoot "AUTHORS.TXT") -Destination (Join-Path $portableDir "AUTHORS.TXT") -Force
+    Copy-Item -Path (Join-Path $payloadRoot "FREEWARE-USAGE-ONLY.txt") -Destination (Join-Path $portableDir "FREEWARE-USAGE-ONLY.txt") -Force
     Copy-Item -Path (Join-Path $payloadRoot "build-manifest.json") -Destination (Join-Path $portableDir "build-manifest.json") -Force
     Copy-Item -Path (Join-Path $payloadRoot "Launch-Standalone-Glitch-YouTubeOnly-R1.cmd") -Destination (Join-Path $portableDir "Launch-Standalone-Glitch-YouTubeOnly-R1.cmd") -Force
     Copy-Item -Path (Join-Path $payloadRoot "Start-Standalone-Glitch-YouTubeOnly-R1.ps1") -Destination (Join-Path $portableDir "Start-Standalone-Glitch-YouTubeOnly-R1.ps1") -Force
