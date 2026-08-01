@@ -1,0 +1,2 @@
+FILE: glitch-player.exe
+SHA256: fa69c67e29ced46f7bc24faaa7c8cba399fda46e9205d699b4b097e7cd6b0e10
