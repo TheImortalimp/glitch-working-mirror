@@ -76,7 +76,9 @@ try {
 
     $installScriptPath = Join-Path $payloadRoot "install.ps1"
     $installScript = @"
-param()
+param(
+    [switch]`$LaunchAfterInstall
+)
 
 `$ErrorActionPreference = "Stop"
 
@@ -120,19 +122,39 @@ foreach (`$name in `$webUiFileNames) {
     }
 }
 
+`$missing = @()
+foreach (`$file in `$files) {
+    if (-not (Test-Path (Join-Path `$installRoot `$file))) {
+        `$missing += `$file
+    }
+}
+foreach (`$name in `$webUiFileNames) {
+    if (-not (Test-Path (Join-Path `$webuiTarget `$name))) {
+        `$missing += "webui/`$name"
+    }
+}
+
+if (`$missing.Count -gt 0) {
+    `$missingText = (`$missing -join ", ")
+    throw "Install verification failed. Missing files: `$missingText"
+}
+
 `$locationText = "Installed to: `$installRoot"
 Set-Content -Path (Join-Path `$installRoot 'INSTALL-LOCATION.txt') -Value `$locationText -Encoding ASCII
+Set-Content -Path (Join-Path `$installRoot 'INSTALL-STATUS.txt') -Value "Install verification: OK" -Encoding ASCII
 
 try {
     Add-Type -AssemblyName System.Windows.Forms
-    [System.Windows.Forms.MessageBox]::Show("Standalone Glitch YouTube-Only R1 installed to:`n`$installRoot", 'Install Complete', [System.Windows.Forms.MessageBoxButtons]::OK, [System.Windows.Forms.MessageBoxIcon]::Information) | Out-Null
+    [System.Windows.Forms.MessageBox]::Show("Standalone Glitch YouTube-Only R1 installed to:`n`$installRoot`n`nLaunch manually with:`nLaunch-Standalone-Glitch-YouTubeOnly-R1.cmd", 'Install Complete', [System.Windows.Forms.MessageBoxButtons]::OK, [System.Windows.Forms.MessageBoxIcon]::Information) | Out-Null
 }
 catch {
 }
 
-`$launcher = Join-Path `$installRoot 'Launch-Standalone-Glitch-YouTubeOnly-R1.cmd'
-if (Test-Path `$launcher) {
-    Start-Process -FilePath `$launcher | Out-Null
+if (`$LaunchAfterInstall) {
+    `$launcher = Join-Path `$installRoot 'Launch-Standalone-Glitch-YouTubeOnly-R1.cmd'
+    if (Test-Path `$launcher) {
+        Start-Process -FilePath `$launcher | Out-Null
+    }
 }
 
 Write-Host `$locationText
