@@ -1455,9 +1455,9 @@ continualRandomizeBtn.addEventListener('click', () => {
 aiWarpBtn.addEventListener('click', () => {
   isAiWarpActive = !isAiWarpActive;
   aiWarpBtn.textContent = `AI Video Warp: ${isAiWarpActive ? 'ON' : 'OFF'}`;
-  // Apply or remove the filter from the iframe
+  // Keep iframe filtering CSS-only. SVG URL filters on cross-origin iframes are unstable.
   if (isAiWarpActive) {
-      ytFrame.style.filter = 'brightness(0.9) contrast(1.1) url(#ai-warp-filter)';
+    ytFrame.style.filter = 'brightness(0.9) contrast(1.1) saturate(1.2)';
       startGlitchOverlay();
   } else {
       ytFrame.style.filter = 'brightness(0.9) contrast(1.1)';
@@ -2164,7 +2164,7 @@ function applyEffectSettings(settings) {
   isAiWarpActive = settings.isAiWarpActive ?? false;
   aiWarpBtn.textContent = `AI Video Warp: ${isAiWarpActive ? 'ON' : 'OFF'}`;
   if (isAiWarpActive) {
-      ytFrame.style.filter = 'brightness(0.9) contrast(1.1) url(#ai-warp-filter)';
+      ytFrame.style.filter = 'brightness(0.9) contrast(1.1) saturate(1.2)';
       startGlitchOverlay();
   } else {
       ytFrame.style.filter = 'brightness(0.9) contrast(1.1)';
