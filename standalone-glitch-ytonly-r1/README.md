@@ -12,7 +12,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File extras\glitch-canvas-player\
 
 - extras/glitch-canvas-player/dist/glitch-player.exe
 - extras/glitch-canvas-player/dist/glitch-player-package.zip
+- extras/glitch-canvas-player/dist/glitch-player-clean-installer.zip
 - extras/glitch-canvas-player/dist/standalone-glitch-ytonly-r1-portable/
+
+## Recommended Install Path
+
+- Use glitch-player-clean-installer.zip for the cleanest installation flow.
+- Extract and run install-clean.cmd (or install-clean.ps1) from the extracted folder.
+- The clean installer verifies SHA256 checksums before copying files.
 
 ## Installer Behavior
 

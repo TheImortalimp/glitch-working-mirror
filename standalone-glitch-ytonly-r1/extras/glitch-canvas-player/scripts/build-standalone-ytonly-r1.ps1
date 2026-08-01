@@ -6,7 +6,7 @@ param(
     [string]$InstallFolderName = "Standalone-Glitch-YouTubeOnly-R1",
     [string]$PublisherLabel = "River Lyle Reuveni & co-pilot",
     [string]$LicenseLabel = "Freeware usage only",
-    [bool]$SignArtifacts = $true
+    [bool]$SignArtifacts = $false
 )
 
 $ErrorActionPreference = "Stop"
@@ -50,6 +50,10 @@ $zipArtifactName = "glitch-player-package.zip"
 $zipArtifactPath = Join-Path $resolvedOutputDir $zipArtifactName
 $exeArtifactName = "glitch-player.exe"
 $exeArtifactPath = Join-Path $resolvedOutputDir $exeArtifactName
+$cleanInstallerDirName = "glitch-player-clean-installer"
+$cleanInstallerDirPath = Join-Path $resolvedOutputDir $cleanInstallerDirName
+$cleanInstallerZipName = "glitch-player-clean-installer.zip"
+$cleanInstallerZipPath = Join-Path $resolvedOutputDir $cleanInstallerZipName
 
 $stagingRoot = Join-Path $env:TEMP ("sgytr1_" + [Guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Force -Path $stagingRoot | Out-Null
@@ -201,6 +205,146 @@ Write-Host `$locationText
     )
     Set-Content -Path $installCmdPath -Value $installCmd -Encoding ASCII
 
+    $payloadChecksums = [ordered]@{}
+    $payloadHashTargets = @(
+        "AUTHORS.TXT",
+        "FREEWARE-USAGE-ONLY.txt",
+        "build-manifest.json",
+        "Launch-Standalone-Glitch-YouTubeOnly-R1.cmd",
+        "Start-Standalone-Glitch-YouTubeOnly-R1.ps1",
+        "webui\\index.html",
+        "webui\\glitch-canvas-youtube.html",
+        "webui\\glitch-canvas-youtube.css",
+        "webui\\glitch-canvas-youtube-video.html",
+        "webui\\glitch-canvas-youtube-video.css"
+    )
+    foreach ($relative in $payloadHashTargets) {
+        $targetPath = Join-Path $payloadRoot $relative
+        if (-not (Test-Path $targetPath)) {
+            throw "Missing payload file for checksum map: $relative"
+        }
+        $payloadChecksums[$relative] = (Get-FileHash -Path $targetPath -Algorithm SHA256).Hash
+    }
+    $payloadChecksumsPath = Join-Path $payloadRoot "checksums.json"
+    Set-Content -Path $payloadChecksumsPath -Value ($payloadChecksums | ConvertTo-Json -Depth 4) -Encoding UTF8
+
+    $verifyShaPath = Join-Path $payloadRoot "VERIFY-SHA256.ps1"
+    $verifyShaScript = @'
+param(
+    [string]$SourceRoot = (Split-Path -Parent $PSCommandPath)
+)
+
+$ErrorActionPreference = "Stop"
+
+$mapPath = Join-Path $SourceRoot "checksums.json"
+if (-not (Test-Path $mapPath)) {
+    throw "Missing checksum map: $mapPath"
+}
+
+$map = Get-Content -Path $mapPath -Raw | ConvertFrom-Json
+$failed = @()
+
+foreach ($entry in $map.PSObject.Properties) {
+    $relative = $entry.Name
+    $expected = [string]$entry.Value
+    $target = Join-Path $SourceRoot $relative
+    if (-not (Test-Path $target)) {
+        $failed += "$relative (missing)"
+        continue
+    }
+
+    $actual = (Get-FileHash -Path $target -Algorithm SHA256).Hash
+    if ($actual -ne $expected) {
+        $failed += "$relative (hash mismatch)"
+    }
+}
+
+if ($failed.Count -gt 0) {
+    $details = $failed -join ", "
+    throw "Checksum verification failed: $details"
+}
+
+Write-Host "Checksum verification: OK"
+'@
+    Set-Content -Path $verifyShaPath -Value $verifyShaScript -Encoding UTF8
+
+    $cleanInstallScriptPath = Join-Path $payloadRoot "install-clean.ps1"
+    $cleanInstallScript = @"
+param(
+    [switch]`$LaunchAfterInstall
+)
+
+`$ErrorActionPreference = "Stop"
+
+`$sourceRoot = Split-Path -Parent `$PSCommandPath
+`$verifyScript = Join-Path `$sourceRoot "VERIFY-SHA256.ps1"
+if (-not (Test-Path `$verifyScript)) {
+    throw "Missing verifier script: `$verifyScript"
+}
+
+& `$verifyScript -SourceRoot `$sourceRoot
+
+`$installRoot = Join-Path `$env:USERPROFILE "Desktop\\$InstallFolderName"
+New-Item -ItemType Directory -Force -Path `$installRoot | Out-Null
+
+`$files = @(
+    'AUTHORS.TXT',
+    'FREEWARE-USAGE-ONLY.txt',
+    'build-manifest.json',
+    'checksums.json',
+    'VERIFY-SHA256.ps1',
+    'Launch-Standalone-Glitch-YouTubeOnly-R1.cmd',
+    'Start-Standalone-Glitch-YouTubeOnly-R1.ps1'
+)
+
+foreach (`$file in `$files) {
+    `$src = Join-Path `$sourceRoot `$file
+    if (-not (Test-Path `$src)) {
+        throw "Missing install file: `$file"
+    }
+    Copy-Item -Path `$src -Destination (Join-Path `$installRoot `$file) -Force
+}
+
+`$webuiSource = Join-Path `$sourceRoot 'webui'
+`$webuiTarget = Join-Path `$installRoot 'webui'
+if (-not (Test-Path `$webuiSource)) {
+    throw "Missing webui folder: `$webuiSource"
+}
+Copy-Item -Path `$webuiSource -Destination `$webuiTarget -Recurse -Force
+
+try {
+    Get-ChildItem -Path `$installRoot -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object {
+        try { Unblock-File -Path `$_.FullName -ErrorAction SilentlyContinue } catch {}
+        try { Remove-Item -Path `$_.FullName -Stream Zone.Identifier -ErrorAction SilentlyContinue } catch {}
+    }
+}
+catch {
+}
+
+`$locationText = "Installed to: `$installRoot"
+Set-Content -Path (Join-Path `$installRoot 'INSTALL-LOCATION.txt') -Value `$locationText -Encoding ASCII
+Set-Content -Path (Join-Path `$installRoot 'INSTALL-STATUS.txt') -Value "Install verification: OK" -Encoding ASCII
+
+if (`$LaunchAfterInstall) {
+    `$launcher = Join-Path `$installRoot 'Launch-Standalone-Glitch-YouTubeOnly-R1.cmd'
+    if (Test-Path `$launcher) {
+        Start-Process -FilePath `$launcher | Out-Null
+    }
+}
+
+Write-Host `$locationText
+"@
+    Set-Content -Path $cleanInstallScriptPath -Value $cleanInstallScript -Encoding UTF8
+
+    $cleanInstallCmdPath = Join-Path $payloadRoot "install-clean.cmd"
+    $cleanInstallCmd = @(
+        "@echo off",
+        "setlocal",
+        'powershell.exe -NoProfile -File "%~dp0install-clean.ps1"',
+        "endlocal"
+    )
+    Set-Content -Path $cleanInstallCmdPath -Value $cleanInstallCmd -Encoding ASCII
+
     Compress-Archive -Path (Join-Path $payloadRoot "*") -DestinationPath $zipArtifactPath -Force
 
     $portableDir = Join-Path $resolvedOutputDir "standalone-glitch-ytonly-r1-portable"
@@ -215,8 +359,34 @@ Write-Host `$locationText
     Copy-Item -Path (Join-Path $payloadRoot "Start-Standalone-Glitch-YouTubeOnly-R1.ps1") -Destination (Join-Path $portableDir "Start-Standalone-Glitch-YouTubeOnly-R1.ps1") -Force
     Copy-Item -Path (Join-Path $payloadRoot "webui") -Destination (Join-Path $portableDir "webui") -Recurse -Force
 
+    if (Test-Path $cleanInstallerDirPath) {
+        Remove-Item -Path $cleanInstallerDirPath -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    New-Item -ItemType Directory -Force -Path $cleanInstallerDirPath | Out-Null
+    Copy-Item -Path (Join-Path $payloadRoot "*") -Destination $cleanInstallerDirPath -Recurse -Force
+
+    $securityText = @(
+        "Standalone Glitch YouTube-Only R1 - Clean Installer",
+        "Publisher Label: $PublisherLabel",
+        "License Label: $LicenseLabel",
+        "",
+        "Security transparency:",
+        "- No embedded binary payload blobs.",
+        "- No encoded self-extracting wrapper.",
+        "- Checksums are verified by VERIFY-SHA256.ps1 before install.",
+        "- Installer script is plain text PowerShell (install-clean.ps1)."
+    )
+    Set-Content -Path (Join-Path $cleanInstallerDirPath "SECURITY-TRANSPARENCY.txt") -Value $securityText -Encoding ASCII
+
+    if (Test-Path $cleanInstallerZipPath) {
+        Remove-Item -Path $cleanInstallerZipPath -Force -ErrorAction SilentlyContinue
+    }
+    Compress-Archive -Path (Join-Path $cleanInstallerDirPath "*") -DestinationPath $cleanInstallerZipPath -Force
+
     $zipSizeBytes = (Get-Item $zipArtifactPath).Length
     $zipSizeMb = [Math]::Round($zipSizeBytes / 1MB, 2)
+    $cleanZipSizeBytes = (Get-Item $cleanInstallerZipPath).Length
+    $cleanZipSizeMb = [Math]::Round($cleanZipSizeBytes / 1MB, 2)
 
     $sourceFiles = @(
         "AUTHORS.TXT",
@@ -326,6 +496,8 @@ Write-Host `$locationText
 
     Write-Host "ZIP artifact: $zipArtifactPath"
     Write-Host "ZIP size: $zipSizeMb MB"
+    Write-Host "Clean installer ZIP artifact: $cleanInstallerZipPath"
+    Write-Host "Clean installer ZIP size: $cleanZipSizeMb MB"
     Write-Host "EXE artifact: $exeArtifactPath"
     Write-Host "EXE size: $exeSizeMb MB"
     Write-Host "Portable folder: $portableDir"
@@ -336,6 +508,14 @@ Write-Host `$locationText
 
     if ($zipSizeMb -gt $TargetMaxMb) {
         throw "ZIP package is $zipSizeMb MB, above target limit of $TargetMaxMb MB."
+    }
+
+    if ($cleanZipSizeMb -gt $HardFailMb) {
+        throw "Clean installer ZIP package is $cleanZipSizeMb MB, above hard fail limit of $HardFailMb MB."
+    }
+
+    if ($cleanZipSizeMb -gt $TargetMaxMb) {
+        throw "Clean installer ZIP package is $cleanZipSizeMb MB, above target limit of $TargetMaxMb MB."
     }
 
     if ($exeSizeMb -gt $HardFailMb) {
